@@ -1,0 +1,52 @@
+export type Status = "todo" | "in_progress" | "done";
+export type View = "overview" | "tasks" | "scene" | "deliverables" | "members";
+export type Member = {
+  id: string;
+  name: string;
+  role: string;
+  color: string;
+  initial: string;
+};
+export type Deliverable = {
+  id: string;
+  name: string;
+  type: "file" | "text" | "link";
+  content: string;
+  createdAt: string;
+};
+export type Task = {
+  id: string;
+  projectId: string;
+  title: string;
+  description: string;
+  assigneeId: string;
+  status: Status;
+  weight: 1 | 2 | 3;
+  priority: "high" | "medium" | "low";
+  deadline: string;
+  deliverables: Deliverable[];
+  comments: { id: string; text: string; author: string }[];
+};
+export type Project = {
+  id: string;
+  name: string;
+  description: string;
+  deadline: string;
+  teamName: string;
+  sceneStage: number;
+  colors: Record<string, string>;
+};
+export type Activity = {
+  id: string;
+  projectId: string;
+  memberId: string;
+  text: string;
+  createdAt: string;
+};
+export type Workspace = {
+  version: 1;
+  projects: Project[];
+  tasks: Task[];
+  members: Member[];
+  activities: Activity[];
+};

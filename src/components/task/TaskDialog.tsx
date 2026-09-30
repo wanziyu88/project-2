@@ -1,0 +1,257 @@
+import { useState } from "react";
+import { toast } from "sonner";
+import { Trash, PaperPlaneTilt } from "@phosphor-icons/react";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
+import { useWorkspace, workspaceService } from "@/services/workspaceService";
+import { DeliverableForm } from "./DeliverableForm";
+import { useAppStore } from "@/store/useAppStore";
+import type { Task } from "@/types";
+export function TaskDialog() {
+  const ui = useAppStore();
+  const data = useWorkspace();
+  const existing = data.tasks.find((t) => t.id === ui.taskId);
+  if (!existing && !ui.creatingTask) return null;
+  return (
+    <TaskEditor
+      key={existing?.id || "new"}
+      task={existing}
+      close={() => {
+        ui.openTask(null);
+        ui.setCreatingTask(false);
+      }}
+    />
+  );
+}
+function TaskEditor({ task, close }: { task?: Task; close: () => void }) {
+  const data = useWorkspace();
+  const ui = useAppStore();
+  const [title, setTitle] = useState(task?.title || "");
+  const [description, setDescription] = useState(task?.description || "");
+  const [assignee, setAssignee] = useState(task?.assigneeId || "lin");
+  const [weight, setWeight] = useState(task?.weight || 2);
+  const [priority, setPriority] = useState(task?.priority || "medium");
+  const [deadline, setDeadline] = useState(
+    task?.deadline || new Date().toISOString().slice(0, 10),
+  );
+  const [busy, setBusy] = useState(false);
+  const [comment, setComment] = useState("");
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const current = data.tasks.find((t) => t.id === task?.id) || task;
+  function save() {
+    if (!title.trim()) {
+      toast.error("请填写任务名称");
+      return;
+    }
+    if (!deadline) {
+      toast.error("请选择截止日期");
+      return;
+    }
+    try {
+      workspaceService.saveTask({
+        ...task,
+        id: task?.id || crypto.randomUUID(),
+        projectId: task?.projectId || ui.projectId,
+        title: title.trim(),
+        description,
+        assigneeId: assignee,
+        weight,
+        priority,
+        deadline,
+        status: task?.status || "todo",
+        deliverables: current?.deliverables || [],
+        comments: current?.comments || [],
+      });
+      toast.success(task ? "任务已更新" : "新的小目标已添加");
+      close();
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  }
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open && !busy) close();
+      }}
+    >
+      <DialogContent className="task-dialog">
+        <DialogHeader>
+          <DialogTitle>
+            {task ? "每一步，都算数" : "添加一个小目标"}
+          </DialogTitle>
+          <DialogDescription>
+            {task
+              ? "记录进展，分享成果，让团队看见你的贡献。"
+              : "把大大的想法，拆成可以一起完成的小小行动。"}
+          </DialogDescription>
+        </DialogHeader>
+        <div className="form-body">
+          <label>
+            任务名称
+            <input
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="我们接下来要做什么？"
+              maxLength={100}
+            />
+          </label>
+          <label>
+            任务说明
+            <textarea
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="写下目标、要求或参考资料…"
+              rows={2}
+            />
+          </label>
+          <div className="form-grid">
+            <label>
+              负责人
+              <select
+                value={assignee}
+                onChange={(e) => setAssignee(e.target.value)}
+              >
+                {data.members.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.name}
+                    {m.id === "lin" ? "（我）" : ""}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              截止日期
+              <input
+                type="date"
+                value={deadline}
+                onChange={(e) => setDeadline(e.target.value)}
+              />
+            </label>
+            <label>
+              任务大小
+              <select
+                value={weight}
+                onChange={(e) => setWeight(Number(e.target.value) as 1 | 2 | 3)}
+              >
+                <option value={1}>Small · 权重 1</option>
+                <option value={2}>Medium · 权重 2</option>
+                <option value={3}>Large · 权重 3</option>
+              </select>
+            </label>
+            <label>
+              优先级
+              <select
+                value={priority}
+                onChange={(e) =>
+                  setPriority(e.target.value as Task["priority"])
+                }
+              >
+                <option value="low">低优先级</option>
+                <option value="medium">中优先级</option>
+                <option value="high">高优先级</option>
+              </select>
+            </label>
+          </div>
+          <div className="form-actions">
+            {task && current?.status !== "done" && (
+              <button
+                className="secondary-button"
+                onClick={() => {
+                  try {
+                    workspaceService.setStatus(
+                      task.id,
+                      current?.status === "in_progress"
+                        ? "todo"
+                        : "in_progress",
+                    );
+                    toast.success("任务状态已更新");
+                  } catch (e) {
+                    toast.error((e as Error).message);
+                  }
+                }}
+              >
+                {current?.status === "in_progress" ? "移回待开始" : "开始任务"}
+              </button>
+            )}
+            <button className="primary-button" onClick={save}>
+              保存{task ? "修改" : "任务"}
+            </button>
+          </div>
+          {task && (
+            <>
+              <DeliverableForm task={current!} close={close} onBusy={setBusy} />
+              <div className="comments">
+                <h3>
+                  一起讨论 <span>{current?.comments.length}</span>
+                </h3>
+                {current?.comments.map((c) => (
+                  <p key={c.id}>
+                    <strong>{c.author}</strong>
+                    {c.text}
+                  </p>
+                ))}
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (!comment.trim()) return;
+                    try {
+                      workspaceService.addComment(task.id, comment.trim());
+                      setComment("");
+                    } catch (e) {
+                      toast.error((e as Error).message);
+                    }
+                  }}
+                >
+                  <input
+                    aria-label="添加评论"
+                    value={comment}
+                    onChange={(e) => setComment(e.target.value)}
+                    placeholder="留下一点想法…"
+                  />
+                  <button aria-label="发送评论">
+                    <PaperPlaneTilt size={19} />
+                  </button>
+                </form>
+              </div>
+              <div className="delete-row">
+                {confirmDelete ? (
+                  <>
+                    <span>确定删除这项任务？</span>
+                    <button onClick={() => setConfirmDelete(false)}>
+                      取消
+                    </button>
+                    <button
+                      className="danger"
+                      onClick={() => {
+                        try {
+                          workspaceService.deleteTask(task.id);
+                          toast.success("任务已删除");
+                          close();
+                        } catch (e) {
+                          toast.error((e as Error).message);
+                        }
+                      }}
+                    >
+                      确认删除
+                    </button>
+                  </>
+                ) : (
+                  <button onClick={() => setConfirmDelete(true)}>
+                    <Trash size={15} />
+                    删除任务
+                  </button>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
