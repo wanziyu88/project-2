@@ -1058,3 +1058,27 @@ npm test：16 项规则测试通过（权重、零任务、成果门槛、日历
 Supabase Auth / RLS / 数据库 / Storage / Realtime、真实团队成员/邀请、子任务、GLB 资产、其他场景、材质与元素。P1 专注/白噪音/勋章/归档未提前实现。
 
 详细启动与演示边界见根目录 DEMO.md。原始三个文档保留，memory-bank 为本轮建立的对应文档副本。
+
+# 23. 沉浸式工作区迭代（2026-10-01）
+
+依据《GridTogether_网页修改计划_20260930》实施；用户补充要求优先：画布覆盖窗口，但模型维持原来的显示大小。
+
+## 界面与场景
+
+App 入口转为 ImmersiveApp，FloatingWorkspace 管理六个悬浮面板、悬停延时、固定、键盘关闭和手机抽屉。输入固定面板；任务编辑器在关闭未保存内容时显示页面内确认，继续编辑保留草稿。world.css 统一作品集薄荷绿／粉色视觉。
+
+WorldCanvas 使用全屏画布，cameraScale 按旧画布高度反推视角，避免全屏后放大模型。sceneConfig 统一树屋 8 阶段、玩偶之家 7 阶段、池塘生态 7 阶段及装饰规则。新增 DollhouseScene、PondScene、ModelParts、TemplatePreview；项目选择场景，老项目默认树屋。共享底座圆角限制在厚度允许范围，避免遮住池塘水面。
+
+## 精灵与兼容
+
+CompanionBody、SceneResidents 和 PetPreview 负责真实 3D 精灵、成员提示、建设和互动动作；CompanionPanel 负责昵称、颜色、配件与成长。首次抚摸解锁挥手，3 项不同任务成果解锁光环，6 项解锁庆祝。个人完成任务 ID 去重后持久化；其他成员的精灵不可修改。useCompanionUI 只保存瞬时动作。
+
+Workspace 保持 version 1，增加 schemaRevision 2 和 companions，Project 增加兼容可选 sceneTemplate。加载老数据时补齐字段并尝试备份；备份写入失败不丢弃原数据。仍沿用用户授权的本地 localStorage／IndexedDB 演示方案。createSceneDemo 创建或复用独立体验项目。
+
+## 验证与边界
+
+浏览器已检查三个场景、玩偶任务成果推进、精灵刷新恢复、未保存输入继续编辑、模板预览、键盘关闭和 390px 手机任务抽屉（页面无横向溢出）。自动测试补充数据迁移、备份失败、两种新增模板完成阶段、精灵奖励去重／权限及相机显示比例。
+
+仍未接入 Supabase、真实邀请或多人协作；未部署公网。旧 ScenePanel／SceneCanvas 保留作历史兼容实现，当前主入口使用 WorldCanvas。启动与体验说明见 DEMO.md。
+
+最终检查：25 项自动测试全部通过，TypeScript 与生产构建通过，git diff --check 无格式错误；浏览器最终页面无控制台错误。构建仍有 3D 依赖包体积提示，相关视图已按需加载。

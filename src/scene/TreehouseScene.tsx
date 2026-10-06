@@ -41,7 +41,7 @@ function Tree({
         <mesh key={i} position={[x, y, z]} castShadow>
           <icosahedronGeometry args={[s, 1]} />
           <meshStandardMaterial
-            color={["#86a960", "#97b66c", "#abc47b", "#769853"][i]}
+            color={["#78b9a5", "#9cd4b9", "#b5dec6", "#7fbea8"][i]}
             flatShading
           />
         </mesh>
@@ -66,22 +66,22 @@ export function TreehouseScene({
     <group position={[0, -0.65, 0]}>
       <RoundedBox
         args={[6.4, 0.38, 4.65]}
-        radius={0.32}
+        radius={0.17}
         smoothness={4}
         position={[0, 0, 0]}
         receiveShadow
         castShadow
       >
-        <meshStandardMaterial color="#a8be85" />
+        <meshStandardMaterial color="#92c6b5" />
       </RoundedBox>
       <RoundedBox
         args={[6.2, 0.17, 4.45]}
-        radius={0.32}
+        radius={0.08}
         smoothness={4}
         position={[0, 0.23, 0]}
         receiveShadow
       >
-        <meshStandardMaterial color="#c4d4a1" />
+        <meshStandardMaterial color="#c5e5cf" />
       </RoundedBox>
       <Tree position={[-1.5, 0.3, -0.8]} scale={1.24} />
       <Tree position={[2.1, 0.3, -1.2]} scale={0.83} />
@@ -100,7 +100,7 @@ export function TreehouseScene({
           scale={[0.4, 0.25, 0.3]}
         >
           <icosahedronGeometry args={[1, 1]} />
-          <meshStandardMaterial color={i % 2 ? "#98ae73" : "#dfdcd0"} />
+          <meshStandardMaterial color={i % 2 ? "#9bcbb8" : "#dfdcd0"} />
         </mesh>
       ))}
       {[0, 1, 2, 3, 4].map((i) => (
@@ -225,13 +225,13 @@ export function TreehouseScene({
             position={[-0.58, 3.03, 0]}
             size={[1.48, 0.13, 2.0]}
             rotation={[0, 0, 0.48]}
-            color={colors.lin || "#719481"}
+            color={colors.lin || "#82c6b8"}
           />
           <Box
             position={[0.58, 3.03, 0]}
             size={[1.48, 0.13, 2.0]}
             rotation={[0, 0, -0.48]}
-            color={colors.lin || "#719481"}
+            color={colors.lin || "#82c6b8"}
           />
           {[0, 1, 2, 3, 4].map((i) => (
             <Box
@@ -280,6 +280,11 @@ export function TreehouseScene({
             </mesh>
           </group>
         ))}
+      {stage >= 7 && <group>
+        {[-2,2].map(x=><Box key={x} position={[x,.95,1.9]} size={[.06,1.3,.06]} color={wood}/>)}
+        <Box position={[0,1.57,1.9]} size={[4,.025,.025]} color="#82c6b8"/>
+        {[-1.5,-.75,0,.75,1.5].map((x,i)=><mesh key={x} position={[x,1.4,1.9]}><sphereGeometry args={[.085,12,12]}/><meshStandardMaterial color={i%2?'#f1a6ca':'#f6e0a5'} emissive="#eacba0" emissiveIntensity={.15}/></mesh>)}
+      </group>}
       {members.map((m, i) => (
         <Companion3D
           key={m.id}

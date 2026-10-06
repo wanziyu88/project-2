@@ -1,4 +1,5 @@
-import type { Task } from "@/types";
+import type { Task, SceneTemplate } from "@/types";
+import { sceneConfig } from "@/scene/sceneConfig";
 export const stages = [
   "发现一片空地",
   "准备建设木材",
@@ -9,7 +10,10 @@ export const stages = [
   "迎接森林伙伴",
   "我们的树屋完工啦",
 ];
-export function progressOf(tasks: Task[]) {
+export function progressOf(
+  tasks: Task[],
+  template: SceneTemplate = "treehouse",
+) {
   const total = tasks.reduce((n, t) => n + t.weight, 0);
   const completed = tasks
     .filter((t) => t.status === "done" && t.deliverables.length > 0)
@@ -17,7 +21,7 @@ export function progressOf(tasks: Task[]) {
   const ratio = total ? completed / total : 0;
   return {
     percent: Math.round(ratio * 100),
-    stage: Math.min(7, Math.floor(ratio * 7)),
+    stage: Math.floor(ratio * (sceneConfig[template].stages.length - 1)),
     completed,
     total,
   };

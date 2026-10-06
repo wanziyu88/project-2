@@ -1,5 +1,8 @@
-import { useState } from "react";
-import { Tree } from "@phosphor-icons/react";
+import { lazy, Suspense, useState } from "react";
+import { Tree, House, Waves } from "@phosphor-icons/react";
+import type { SceneTemplate } from "@/types";
+import { sceneConfig, sceneTemplates } from "@/scene/sceneConfig";
+const TemplatePreview = lazy(() => import("@/scene/TemplatePreview"));
 import { toast } from "sonner";
 import {
   Dialog,
@@ -21,6 +24,7 @@ export function ProjectDialog({
   const [team, setTeam] = useState("灵感发芽小队");
   const [description, setDescription] = useState("");
   const [deadline, setDeadline] = useState("");
+  const [template, setTemplate] = useState<SceneTemplate>("treehouse");
   const ui = useAppStore();
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
@@ -46,6 +50,7 @@ export function ProjectDialog({
                 deadline,
                 colors: {},
                 sceneStage: 0,
+                sceneTemplate: template,
               });
               ui.setProject(id);
               setName("");
@@ -92,17 +97,38 @@ export function ProjectDialog({
               onChange={(e) => setDeadline(e.target.value)}
             />
           </label>
-          <div className="template-option">
-            <Tree size={32} weight="duotone" />
-            <div>
-              <strong>林间树屋 · Treehouse</strong>
-              <p>从一片空地，到只属于你们的小小树屋</p>
+          <fieldset>
+            <legend>选择你们的小世界</legend>
+            <div className="template-choices">
+              {sceneTemplates.map((t) => {
+                const Icon = { treehouse: Tree, dollhouse: House, pond: Waves }[
+                  t
+                ];
+                return (
+                  <button
+                    type="button"
+                    key={t}
+                    aria-pressed={template === t}
+                    className={template === t ? "selected" : ""}
+                    onClick={() => setTemplate(t)}
+                  >
+                    <Icon size={28} weight="duotone" />
+                    <strong>{sceneConfig[t].name}</strong>
+                    <small>{sceneConfig[t].english}</small>
+                  </button>
+                );
+              })}
             </div>
-            <span>已选择</span>
-          </div>
+          </fieldset>
+          {open && (
+            <Suspense
+              fallback={<div className="template-preview">正在准备预览…</div>}
+            >
+              <TemplatePreview template={template} />
+            </Suspense>
+          )}
           <p className="form-help">
-            本轮先体验树屋场景与 4
-            位演示成员。玩偶之家、池塘和真实邀请将在后续接入。
+            场景选定后与项目绑定。当前为本地保存与 4 位演示成员。
           </p>
           <button className="primary-button full-width" type="submit">
             开启我们的项目

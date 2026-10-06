@@ -1,4 +1,13 @@
 export type Status = "todo" | "in_progress" | "done";
+export type SceneTemplate = "treehouse" | "dollhouse" | "pond";
+export type Accessory = "hat" | "ears" | "halo";
+export type Companion = {
+  name: string;
+  color: string;
+  accessory: Accessory;
+  petted: boolean;
+  completedTaskIds: string[];
+};
 export type View = "overview" | "tasks" | "scene" | "deliverables" | "members";
 export type Member = {
   id: string;
@@ -28,6 +37,7 @@ export type Task = {
   comments: { id: string; text: string; author: string }[];
 };
 export type Project = {
+  sceneTemplate?: SceneTemplate;
   id: string;
   name: string;
   description: string;
@@ -44,6 +54,8 @@ export type Activity = {
   createdAt: string;
 };
 export type Workspace = {
+  companions?: Record<string, Companion>;
+  schemaRevision?: number;
   version: 1;
   projects: Project[];
   tasks: Task[];

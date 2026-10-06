@@ -57,7 +57,7 @@ export function DeliverableForm({
         createdAt: new Date().toISOString(),
       };
       workspaceService.completeTask(task.id, result);
-      toast.success("成果已保存！你的贡献让树屋更完整了。");
+      toast.success("成果已保存！你的贡献让小世界更完整了。");
       close();
     } catch (e) {
       toast.error(
@@ -73,7 +73,7 @@ export function DeliverableForm({
     <div className="deliver-form">
       <h3>
         <UploadSimple size={20} />
-        {current?.status === "done" ? "已提交的成果" : "提交成果，点亮树屋"}
+        {current?.status === "done" ? "已提交的成果" : "提交成果，建设小世界"}
       </h3>
       {current?.deliverables.map((d) => (
         <div className="saved-deliverable" key={d.id}>

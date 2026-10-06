@@ -18,6 +18,85 @@ beforeEach(() => {
   vi.resetModules();
 });
 describe("本地成果与场景事务", () => {
+  it("迁移旧资料时保留任务并备份原文，补齐模板和精灵", async () => {
+    const { createSeed } = await import("./seed");
+    const old = createSeed();
+    const raw = JSON.stringify(old);
+    map.set("gridtogether-demo-v1", raw);
+    const { workspaceService: s } = await import("./workspaceService");
+    expect(s.getSnapshot().tasks).toEqual(old.tasks);
+    expect(s.getSnapshot().projects[0].sceneTemplate).toBe("treehouse");
+    expect(s.getSnapshot().companions?.lin.completedTaskIds).toEqual([
+      "task-5",
+    ]);
+    expect(map.get("gridtogether-before-immersive")).toBe(raw);
+  });
+  it("迁移备份失败也不能用示例覆盖原有项目", async () => {
+    const { createSeed } = await import("./seed");
+    const old = createSeed();
+    old.projects[0].name = "用户已保存的项目";
+    map.set("gridtogether-demo-v1", JSON.stringify(old));
+    vi.stubGlobal("localStorage", {
+      ...storage,
+      setItem: () => {
+        throw Error("quota");
+      },
+    });
+    const { workspaceService: s } = await import("./workspaceService");
+    expect(s.getSnapshot().projects[0].name).toBe("用户已保存的项目");
+  });
+  it.each(["dollhouse", "pond"] as const)(
+    "%s 使用七个阶段并且切换项目不串进度",
+    async (template) => {
+      const { workspaceService: s } = await import("./workspaceService");
+      const id = s.createSceneDemo(template);
+      const tasks = s
+        .getSnapshot()
+        .tasks.filter((t) => t.projectId === id && t.status !== "done");
+      tasks.forEach((t) => s.completeTask(t.id, { ...deliverable, id: t.id }));
+      expect(
+        s.getSnapshot().projects.find((p) => p.id === id)?.sceneStage,
+      ).toBe(6);
+      expect(s.getSnapshot().projects[0].sceneStage).toBe(3);
+      expect(s.createSceneDemo(template)).toBe(id);
+      expect(s.getSnapshot().projects.filter((p) => p.id === id)).toHaveLength(
+        1,
+      );
+    },
+  );
+  it("精灵解锁按不同任务计数，重新打开任务不能重复奖励", async () => {
+    const { workspaceService: s } = await import("./workspaceService");
+    expect(() =>
+      s.saveCompanion("lin", {
+        name: "薄荷",
+        color: "#4fd2c5",
+        accessory: "halo",
+      }),
+    ).toThrow();
+    s.completeTask("task-0", deliverable);
+    s.setStatus("task-0", "in_progress");
+    s.completeTask("task-0", { ...deliverable, id: "again" });
+    expect(s.getSnapshot().companions!.lin.completedTaskIds).toHaveLength(2);
+    s.completeTask("task-1", deliverable);
+    s.saveCompanion("lin", {
+      name: "薄荷",
+      color: "#f19fcf",
+      accessory: "halo",
+    });
+    s.petCompanion();
+    const before = s.getSnapshot();
+    vi.resetModules();
+    const { workspaceService: reload } = await import("./workspaceService");
+    expect(reload.getSnapshot()).toEqual(before);
+    expect(reload.getSnapshot().companions!.lin.petted).toBe(true);
+    expect(() =>
+      reload.saveCompanion("yu", {
+        name: "别人的",
+        color: "#4fd2c5",
+        accessory: "hat",
+      }),
+    ).toThrow();
+  });
   it("完成必须有成果，空成果不可提交", async () => {
     const { workspaceService: s } = await import("./workspaceService");
     expect(() => s.setStatus("task-0", "done")).toThrow();

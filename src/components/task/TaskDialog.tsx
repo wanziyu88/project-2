@@ -42,6 +42,8 @@ function TaskEditor({ task, close }: { task?: Task; close: () => void }) {
   const [busy, setBusy] = useState(false);
   const [comment, setComment] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [hasEdits, setHasEdits] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
   const current = data.tasks.find((t) => t.id === task?.id) || task;
   function save() {
     if (!title.trim()) {
@@ -77,10 +79,33 @@ function TaskEditor({ task, close }: { task?: Task; close: () => void }) {
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open && !busy) close();
+        if (open || busy) return;
+        if (hasEdits) setConfirmDiscard(true);
+        else close();
       }}
     >
       <DialogContent className="task-dialog">
+        <Dialog open={confirmDiscard} onOpenChange={setConfirmDiscard}>
+          <DialogContent showCloseButton={false}>
+            <DialogHeader>
+              <DialogTitle>还有未保存的内容</DialogTitle>
+              <DialogDescription>
+                可以继续编辑，或放弃本次输入后关闭任务。
+              </DialogDescription>
+            </DialogHeader>
+            <div className="form-actions">
+              <button
+                className="primary-button"
+                onClick={() => setConfirmDiscard(false)}
+              >
+                继续编辑
+              </button>
+              <button className="secondary-button" onClick={close}>
+                放弃输入并关闭
+              </button>
+            </div>
+          </DialogContent>
+        </Dialog>
         <DialogHeader>
           <DialogTitle>
             {task ? "每一步，都算数" : "添加一个小目标"}
@@ -91,7 +116,11 @@ function TaskEditor({ task, close }: { task?: Task; close: () => void }) {
               : "把大大的想法，拆成可以一起完成的小小行动。"}
           </DialogDescription>
         </DialogHeader>
-        <div className="form-body">
+        <div
+          className="form-body"
+          onInputCapture={() => setHasEdits(true)}
+          onChangeCapture={() => setHasEdits(true)}
+        >
           <label>
             任务名称
             <input
