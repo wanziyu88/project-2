@@ -4,7 +4,15 @@ import type { Group } from "three";
 import { CompanionBody } from "./CompanionBody";
 import type { Companion } from "@/types";
 import { useCompanionUI } from "@/store/useCompanionUI";
-function Animated({ pet, active }: { pet: Companion; active: boolean }) {
+function Animated({
+  pet,
+  active,
+  engineer,
+}: {
+  pet: Companion;
+  active: boolean;
+  engineer: boolean;
+}) {
   const ref = useRef<Group>(null),
     start = useRef(0),
     last = useRef(0);
@@ -39,16 +47,18 @@ function Animated({ pet, active }: { pet: Companion; active: boolean }) {
   });
   return (
     <group ref={ref}>
-      <CompanionBody pet={pet} />
+      <CompanionBody pet={pet} engineer={engineer} />
     </group>
   );
 }
 export default function PetPreview({
   pet,
   active,
+  engineer = false,
 }: {
   pet: Companion;
   active: boolean;
+  engineer?: boolean;
 }) {
   return (
     <div className="pet-preview">
@@ -69,7 +79,7 @@ export default function PetPreview({
       >
         <ambientLight intensity={2} />
         <directionalLight position={[2, 3, 4]} intensity={2} />
-        <Animated pet={pet} active={active} />
+        <Animated pet={pet} active={active} engineer={engineer} />
       </Canvas>
     </div>
   );

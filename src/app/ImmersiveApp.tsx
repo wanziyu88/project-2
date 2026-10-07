@@ -1,15 +1,11 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Toaster, toast } from "sonner";
 import {
-  Plus,
   Tree,
-  House,
-  Waves,
   ArrowCounterClockwise,
   DownloadSimple,
   Question,
   X,
-  Check,
 } from "@phosphor-icons/react";
 import {
   FloatingWorkspace,
@@ -26,8 +22,14 @@ import { WorldProgress } from "@/components/project/WorldProgress";
 import { DeliverablesPage, MembersPage } from "@/pages/SecondaryPages";
 import { sceneConfig } from "@/scene/sceneConfig";
 import { progressOf } from "@/utils/progress";
+import {
+  WorkspaceMenu,
+  PersonalProjects,
+} from "@/components/project/WorkspaceMenu";
+import { PersonalProgress } from "@/components/project/PersonalProgress";
+import { personalTasks } from "@/utils/personalProgress";
 const WorldCanvas = lazy(() => import("@/scene/WorldCanvas"));
-const icons = { treehouse: Tree, dollhouse: House, pond: Waves };
+
 export default function ImmersiveApp() {
   const data = useWorkspace(),
     ui = useAppStore();
@@ -45,15 +47,21 @@ export default function ImmersiveApp() {
   });
   const project =
       data.projects.find((p) => p.id === ui.projectId) || data.projects[0],
-    tasks = data.tasks.filter((t) => t.projectId === project.id);
+    personal = ui.space === "personal" || !project,
+    tasks = personal
+      ? personalTasks(data)
+      : data.tasks.filter((t) => t.projectId === project?.id);
   useEffect(() => {
     document.documentElement.classList.remove("dark");
     const warning = workspaceService.getLoadWarning();
     if (warning) toast.warning(warning);
   }, []);
   useEffect(() => {
-    if (project.id !== ui.projectId) ui.setProject(project.id);
-  }, [project.id, ui.projectId, ui.setProject]);
+    if (ui.space === "team") {
+      if (!project) ui.goPersonal();
+      else if (project.id !== ui.projectId) ui.setProject(project.id);
+    }
+  }, [project?.id, ui.projectId, ui.space, ui.setProject, ui.goPersonal]);
   useEffect(() => {
     if (ui.view === "tasks") {
       setActive("tasks");
@@ -84,70 +92,59 @@ export default function ImmersiveApp() {
   function panel(id: PanelId) {
     if (id === "projects")
       return (
-        <div className="project-menu">
-          <div className="world-brand">
-            <Tree size={25} />
-            <strong>
-              GridTogether<span>.</span>
-            </strong>
-          </div>
-          <div className="project-menu-list">
-            {data.projects.map((p) => {
-              const type = p.sceneTemplate || "treehouse",
-                Icon = icons[type];
-              return (
-                <button
-                  key={p.id}
-                  aria-pressed={p.id === project.id}
-                  className={p.id === project.id ? "selected" : ""}
-                  onClick={() => selectProject(p.id)}
-                >
-                  <Icon size={25} weight="duotone" />
-                  <span>
-                    <strong>{p.name}</strong>
-                    <small>
-                      {p.teamName} · {sceneConfig[type].name}
-                    </small>
-                  </span>
-                  {p.id === project.id && <Check size={17} />}
-                </button>
-              );
-            })}
-          </div>
-          <button
-            className="primary-button full-width"
-            onClick={() => setCreateProject(true)}
-          >
-            <Plus size={17} />
-            新建项目
-          </button>
-        </div>
+        <WorkspaceMenu
+          data={data}
+          personal={personal}
+          projectId={project?.id}
+          onPersonal={() => {
+            ui.goPersonal();
+            setActive(null);
+          }}
+          onSelect={selectProject}
+          onCreate={() => setCreateProject(true)}
+        />
       );
     if (id === "tasks")
       return (
         <>
-          <div className="segmented">
-            <button
-              className={ui.scope === "team" ? "selected" : ""}
-              onClick={() => ui.setScope("team")}
-            >
-              团队待办
-            </button>
-            <button
-              className={ui.scope === "mine" ? "selected" : ""}
-              onClick={() => ui.setScope("mine")}
-            >
-              我的待办
-            </button>
-          </div>
+          {!personal && (
+            <div className="segmented">
+              <button
+                className={ui.scope === "team" ? "selected" : ""}
+                onClick={() => ui.setScope("team")}
+              >
+                团队待办
+              </button>
+              <button
+                className={ui.scope === "mine" ? "selected" : ""}
+                onClick={() => ui.setScope("mine")}
+              >
+                我的待办
+              </button>
+            </div>
+          )}
           <TaskList
-            tasks={ui.scope === "mine" ? data.tasks : tasks}
+            tasks={tasks}
+            scope={personal ? "mine" : ui.scope}
+            onCreate={() =>
+              data.projects.length
+                ? ui.setCreatingTask(true)
+                : setCreateProject(true)
+            }
             members={data.members}
             projects={data.projects}
           />
         </>
       );
-    if (id === "team")
+    if (id === "team" && personal)
+      return (
+        <PersonalProjects
+          data={data}
+          onSelect={selectProject}
+          onCreate={() => setCreateProject(true)}
+        />
+      );
+    if (id === "team" && project)
       return (
         <>
           <div className="segmented">
@@ -189,14 +186,28 @@ export default function ImmersiveApp() {
             </button>
           </div>
           {resultTab === "progress" ? (
-            <WorldProgress project={project} tasks={tasks} />
+            personal ? (
+              <PersonalProgress data={data} />
+            ) : (
+              project && <WorldProgress project={project} tasks={tasks} />
+            )
           ) : (
-            <DeliverablesPage tasks={tasks} members={data.members} />
+            <DeliverablesPage
+              tasks={tasks}
+              members={data.members}
+              projects={personal ? data.projects : undefined}
+            />
           )}
         </>
       );
     if (id === "pet")
-      return <CompanionPanel data={data} active={active === "pet"} />;
+      return (
+        <CompanionPanel
+          data={data}
+          active={active === "pet"}
+          engineer={personal}
+        />
+      );
     return (
       <div className="world-settings">
         <h2>留一点空间，看见我们的世界</h2>
@@ -230,10 +241,12 @@ export default function ImmersiveApp() {
           收起。触屏上轻点边缘入口即可展开。动画遵循系统的“减少动态效果”设置。
         </p>
         <p className="local-save">
-          {project.name}
+          {personal ? "我的城市" : project?.name}
           <br />
-          {sceneConfig[project.sceneTemplate || "treehouse"].name} · 当前任务{" "}
-          {progressOf(tasks).percent}%
+          {personal
+            ? "个人城市"
+            : sceneConfig[project?.sceneTemplate || "treehouse"].name}{" "}
+          · 当前任务 {progressOf(tasks).percent}%
         </p>
       </div>
     );
@@ -249,7 +262,8 @@ export default function ImmersiveApp() {
         }
       >
         <WorldCanvas
-          key={project.id}
+          key={personal ? "personal" : project?.id}
+          personal={personal}
           project={project}
           data={data}
           tasks={tasks}
@@ -264,7 +278,8 @@ export default function ImmersiveApp() {
         active={active}
         onActive={setActive}
         blocked={!!ui.taskId || ui.creatingTask || createProject}
-        projectName={project.name}
+        personal={personal}
+        projectName={personal ? "我的城市" : project?.name || ""}
       >
         {panel}
       </FloatingWorkspace>

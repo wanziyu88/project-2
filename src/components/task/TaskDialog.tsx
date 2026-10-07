@@ -32,6 +32,9 @@ function TaskEditor({ task, close }: { task?: Task; close: () => void }) {
   const data = useWorkspace();
   const ui = useAppStore();
   const [title, setTitle] = useState(task?.title || "");
+  const [projectId, setProjectId] = useState(
+    task?.projectId || (ui.space === "personal" ? "" : ui.projectId),
+  );
   const [description, setDescription] = useState(task?.description || "");
   const [assignee, setAssignee] = useState(task?.assigneeId || "lin");
   const [weight, setWeight] = useState(task?.weight || 2);
@@ -58,7 +61,7 @@ function TaskEditor({ task, close }: { task?: Task; close: () => void }) {
       workspaceService.saveTask({
         ...task,
         id: task?.id || crypto.randomUUID(),
-        projectId: task?.projectId || ui.projectId,
+        projectId,
         title: title.trim(),
         description,
         assigneeId: assignee,
@@ -121,6 +124,29 @@ function TaskEditor({ task, close }: { task?: Task; close: () => void }) {
           onInputCapture={() => setHasEdits(true)}
           onChangeCapture={() => setHasEdits(true)}
         >
+          {!task && ui.space === "personal" ? (
+            <label>
+              所属团队项目
+              <select
+                value={projectId}
+                onChange={(e) => setProjectId(e.target.value)}
+                required
+              >
+                <option value="" disabled>
+                  请选择任务所属项目
+                </option>
+                {data.projects.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.teamName} / {p.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : (
+            <p className="form-help">
+              所属项目：{data.projects.find((p) => p.id === projectId)?.name}
+            </p>
+          )}
           <label>
             任务名称
             <input

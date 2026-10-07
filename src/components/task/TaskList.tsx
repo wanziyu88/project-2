@@ -18,19 +18,25 @@ export function TaskList({
   members,
   projects,
   compact = false,
+  scope: requestedScope,
+  onCreate,
 }: {
   tasks: Task[];
   members: Member[];
   projects: Project[];
   compact?: boolean;
+  scope?: "team" | "mine";
+  onCreate?: () => void;
 }) {
   const ui = useAppStore();
+  const scope = requestedScope || ui.scope;
+  const createTask = onCreate || (() => ui.setCreatingTask(true));
   const [layout, setLayout] = useState<"list" | "kanban">("list");
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("all");
   const filtered = tasks.filter(
     (t) =>
-      (ui.scope === "team" || t.assigneeId === "lin") &&
+      (scope === "team" || t.assigneeId === "lin") &&
       t.title.toLowerCase().includes(query.toLowerCase()) &&
       (status === "all" || t.status === status),
   );
@@ -57,7 +63,7 @@ export function TaskList({
         <span className="task-name">
           {t.title}
           <small>
-            {ui.scope === "mine" &&
+            {scope === "mine" &&
               `${projects.find((p) => p.id === t.projectId)?.name || ""} · `}
             {t.weight === 3 ? "Large" : t.weight === 2 ? "Medium" : "Small"} ·
             权重 {t.weight}
@@ -90,8 +96,12 @@ export function TaskList({
             <span className="count">{shown.length}</span>
           </h2>
           {compact && <p>把想法变成行动，让每一步都留下痕迹。</p>}
-          {!compact && ui.scope === "mine" && (
-            <p>汇总所有团队与项目中，由你负责的任务。</p>
+          {!compact && scope === "mine" && (
+            <p>
+              {ui.space === "personal"
+                ? "汇总所有团队与项目中，由你负责的任务。"
+                : "当前项目中，由你负责的任务。"}
+            </p>
           )}
         </div>
         {compact ? (
@@ -99,10 +109,7 @@ export function TaskList({
             全部任务 <ArrowUpRight size={16} />
           </button>
         ) : (
-          <button
-            className="primary-button"
-            onClick={() => ui.setCreatingTask(true)}
-          >
+          <button className="primary-button" onClick={createTask}>
             <Plus size={16} />
             新建任务
           </button>
@@ -155,7 +162,7 @@ export function TaskList({
       {layout === "list" ? (
         <div className="task-rows">
           {shown.length ? (
-            ui.scope === "mine" && !compact ? (
+            scope === "mine" && !compact ? (
               projects
                 .filter((p) => shown.some((t) => t.projectId === p.id))
                 .map((p) => (
@@ -195,7 +202,7 @@ export function TaskList({
         </div>
       )}
       {compact && (
-        <button className="quick-add" onClick={() => ui.setCreatingTask(true)}>
+        <button className="quick-add" onClick={createTask}>
           <Plus size={16} />
           添加一个小目标
         </button>

@@ -16,9 +16,11 @@ const PetPreview = lazy(() => import("@/scene/PetPreview"));
 export function CompanionPanel({
   data,
   active,
+  engineer = false,
 }: {
   data: Workspace;
   active: boolean;
+  engineer?: boolean;
 }) {
   const pet = companionOf(
     data,
@@ -53,6 +55,7 @@ export function CompanionPanel({
           <PetPreview
             pet={{ ...pet, name, color, accessory }}
             active={active}
+            engineer={engineer}
           />
         </Suspense>
       )}
@@ -142,6 +145,11 @@ export function CompanionPanel({
         </fieldset>
         <fieldset>
           <legend>小小配件</legend>
+          {engineer && (
+            <p className="form-help">
+              在个人城市戴工程帽，以下配件会在团队场景中使用。
+            </p>
+          )}
           <div className="accessory-options">
             {(
               [

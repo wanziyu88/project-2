@@ -9,6 +9,8 @@ import { DollhouseScene } from "./DollhouseScene";
 import { PondScene } from "./PondScene";
 import { SceneResidents } from "./SceneResidents";
 import { sceneConfig } from "./sceneConfig";
+import { CityScene } from "./CityScene";
+import { cityStages, CURRENT_USER_ID } from "@/utils/personalProgress";
 class Boundary extends Component<{ children: ReactNode }, { error: boolean }> {
   state = { error: false };
   static getDerivedStateFromError() {
@@ -43,37 +45,57 @@ export default function WorldCanvas({
   tasks,
   reset,
   onSelect,
+  personal = false,
 }: {
-  project: Project;
+  project?: Project;
   data: Workspace;
   tasks: Task[];
   reset: number;
   onSelect: (id: string) => void;
+  personal?: boolean;
 }) {
-  const [stage, setStage] = useState(project.sceneStage);
+  const savedStage = personal
+    ? data.personalScenes?.[CURRENT_USER_ID]?.stage || 0
+    : project?.sceneStage || 0;
+  const [stage, setStage] = useState(savedStage);
   const [building, setBuilding] = useState(false);
+  const [working, setWorking] = useState(false);
   const [celebrating, setCelebrating] = useState<string | null>(null);
   const previousActivity = useRef(data.activities[0]?.id);
+  const serial = data.personalScenes?.[CURRENT_USER_ID]?.completionSerial || 0;
+  const previousCompletion = useRef(serial);
   useEffect(() => {
-    if (stage >= project.sceneStage) return;
+    if (!personal || serial === previousCompletion.current) return;
+    previousCompletion.current = serial;
+    setWorking(true);
+    if (savedStage === 7) setCelebrating(CURRENT_USER_ID);
+    const t = setTimeout(() => {
+      setWorking(false);
+      setCelebrating(null);
+    }, 2600);
+    return () => clearTimeout(t);
+  }, [serial, personal]);
+  useEffect(() => {
+    if (stage >= savedStage) return;
     setBuilding(true);
     const t = setTimeout(
       () => setStage((s) => s + 1),
       window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 450,
     );
     return () => clearTimeout(t);
-  }, [project.sceneStage, stage]);
+  }, [savedStage, stage]);
   useEffect(() => {
-    if (stage === project.sceneStage) {
+    if (stage === savedStage) {
       const t = setTimeout(() => setBuilding(false), 1000);
       return () => clearTimeout(t);
     }
-  }, [stage, project.sceneStage]);
+  }, [stage, savedStage]);
   useEffect(() => {
+    if (personal) return;
     const a = data.activities[0];
     if (
       a?.id !== previousActivity.current &&
-      a?.projectId === project.id &&
+      a?.projectId === project?.id &&
       /提交成果|一起解锁/.test(a.text)
     ) {
       setCelebrating(a.memberId);
@@ -83,10 +105,14 @@ export default function WorldCanvas({
     }
     setCelebrating(null);
     previousActivity.current = a?.id;
-  }, [data.activities[0]?.id, project.id]);
-  const template = project.sceneTemplate || "treehouse";
+  }, [data.activities[0]?.id, project?.id, personal]);
+  const template = project?.sceneTemplate || "treehouse";
   return (
-    <div className="world-canvas" data-template={template} data-stage={stage}>
+    <div
+      className="world-canvas"
+      data-template={personal ? "city" : template}
+      data-stage={stage}
+    >
       <Boundary>
         <Canvas
           key={reset}
@@ -113,23 +139,26 @@ export default function WorldCanvas({
             intensity={0.8}
             color="#cfefe9"
           />
-          {template === "treehouse" ? (
+          {personal ? (
+            <CityScene stage={stage} />
+          ) : template === "treehouse" ? (
             <TreehouseScene
               stage={stage}
-              colors={project.colors}
+              colors={project?.colors || {}}
               members={[]}
               tasks={[]}
             />
           ) : template === "dollhouse" ? (
-            <DollhouseScene stage={stage} colors={project.colors} />
+            <DollhouseScene stage={stage} colors={project?.colors || {}} />
           ) : (
-            <PondScene stage={stage} colors={project.colors} />
+            <PondScene stage={stage} colors={project?.colors || {}} />
           )}
           <SceneResidents
             data={data}
             tasks={tasks}
             onSelect={onSelect}
-            building={building}
+            personal={personal}
+            building={building || working}
             celebrating={celebrating}
           />
           <ContactShadows
@@ -150,9 +179,10 @@ export default function WorldCanvas({
           />
         </Canvas>
       </Boundary>
-      {building && (
+      {(building || working) && (
         <div className="build-notice" role="status">
-          一起建设中 · {sceneConfig[template].stages[stage]}
+          {personal ? "城市建设中" : "一起建设中"} ·{" "}
+          {personal ? cityStages[stage] : sceneConfig[template].stages[stage]}
         </div>
       )}
     </div>

@@ -1,6 +1,8 @@
 import { create } from "zustand";
 import type { View } from "@/types";
 type UI = {
+  space: "personal" | "team";
+  goPersonal: () => void;
   view: View;
   projectId: string;
   scope: "team" | "mine";
@@ -13,13 +15,16 @@ type UI = {
   setCreatingTask: (open: boolean) => void;
 };
 export const useAppStore = create<UI>((set) => ({
+  space: "personal",
+  goPersonal: () => set({ space: "personal", scope: "mine", view: "overview" }),
   view: "overview",
   projectId: "sprout",
-  scope: "team",
+  scope: "mine",
   taskId: null,
   creatingTask: false,
   setView: (view) => set({ view }),
-  setProject: (projectId) => set({ projectId, view: "overview" }),
+  setProject: (projectId) =>
+    set({ projectId, space: "team", scope: "team", view: "overview" }),
   setScope: (scope) => set({ scope }),
   openTask: (taskId) => set({ taskId }),
   setCreatingTask: (creatingTask) => set({ creatingTask }),

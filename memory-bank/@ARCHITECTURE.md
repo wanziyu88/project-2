@@ -1082,3 +1082,32 @@ Workspace 保持 version 1，增加 schemaRevision 2 和 companions，Project �
 仍未接入 Supabase、真实邀请或多人协作；未部署公网。旧 ScenePanel／SceneCanvas 保留作历史兼容实现，当前主入口使用 WorldCanvas。启动与体验说明见 DEMO.md。
 
 最终检查：25 项自动测试全部通过，TypeScript 与生产构建通过，git diff --check 无格式错误；浏览器最终页面无控制台错误。构建仍有 3D 依赖包体积提示，相关视图已按需加载。
+
+
+# 24. 个人主页与城市建设（2026-10-06）
+
+依据用户提供的《GridTogether_个人主页与城市建设修改计划_20261006》迭代，保留本地演示及原有全屏画布、微缩模型比例。
+
+## 空间与任务范围
+
+useAppStore 新增 space（personal/team）和 goPersonal，每次载入默认个人空间。WorkspaceMenu 分组展示「我的城市」与团队项目；PersonalProjects 展示本人任务所在项目。个人任务、成果、城市进度统一使用 utils/personalProgress 中的 personalTasks：按当前成员筛选、排除无效项目、按任务 ID 去重。团队空间保持当前项目范围。
+
+个人创建任务时必须选择原属项目，默认负责人 lin；没有项目时先进入创建项目流程。个人空间只引用原任务，无副本，不创建虚假的个人项目。成果卡片标明来源项目。FloatingWorkspace 按空间调整入口标签与标题，保留固定、编辑保护、键盘与触屏操作。
+
+## 数据与建设事务
+
+Workspace schemaRevision 升级为 3，新增 personalScenes[memberId] = { stage, completionSerial }，与团队 projects.sceneStage 分开存储。迁移按既有本人有效成果和任务权重初始化城市，尝试保存 gridtogether-before-personal-city 原文备份。备份或持久化失败时仍载入原数据，不重置成种子。
+
+completeTask 在一次 commit 中保存原任务成果、团队最高阶段、任务负责人个人最高城市阶段、精灵成长和活动。个人城市候选阶段 floor(实际完成权重比例 × 7)，保存 max(历史阶段, 候选阶段)；显示百分比的四舍五入不用于解锁。新增、修改、删除、转派、重开任务只改变当前统计，不自动升级或拆除城市。存储失败整个事务保持原状。
+
+## 3D 表现
+
+CityScene 实现八阶段程序化城市：场地、道路、基础、街区、公共配套、天际线、景观、完工。薄荷绿、浅粉、米白配色沿用现网页；参考图只提供高低楼群、步道、广场等构成思路。WorldCanvas 复用现有 cameraScale，不因全屏画布放大模型。
+
+个人 SceneResidents 只显示本人精灵；CompanionBody/PetPreview 以 engineer 视觉参数覆盖为工程帽，保存的 accessory 不变，返回团队恢复。工程师平时拿图纸，成果完成时搬运与施工，完工时庆祝；遵循减少动态效果设置。没有引入额外工程师身份、积分或经营规则。
+
+## 验证
+
+33 项自动测试通过，覆盖迁移/备份、跨项目权重与去重、本人/队友范围、双场景原子保存、刷新恢复、编辑与删除不推进、存储失败回退、空任务、完工阈值及默认空间。类型检查和生产构建通过。浏览器验证个人默认主页、团队切换、工程帽预览、个人任务项目必选、成果完成与城市完工、刷新恢复；390px 任务面板无横向溢出，控制台未见错误。测试成果在 localhost 独立演示地址中提交，127.0.0.1 的既有任务数据保留。
+
+仍为本地体验，未接入 Supabase 或多人同步。构建保留已有 3D 依赖体积提示。启动见 DEMO.md。

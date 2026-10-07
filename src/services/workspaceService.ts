@@ -11,6 +11,7 @@ import { createSeed } from "./seed";
 import { progressOf } from "@/utils/progress";
 import { sceneConfig } from "@/scene/sceneConfig";
 import { companionOf } from "@/utils/companion";
+import { personalProgress } from "@/utils/personalProgress";
 const KEY = "gridtogether-demo-v1";
 const listeners = new Set<() => void>();
 let loadWarning = "";
@@ -39,7 +40,25 @@ function load(): Workspace {
             value.tasks.filter((t: Task) => t.projectId === project.id),
           ).stage;
         }
-        return normalize(value);
+        const migration = !value.personalScenes || value.schemaRevision < 3;
+        if (migration) {
+          try {
+            localStorage.setItem("gridtogether-before-personal-city", raw);
+          } catch {
+            loadWarning =
+              "旧数据已载入，但无法另存迁移备份。请先导出本地数据。";
+          }
+        }
+        const normalized = normalize(value);
+        if (migration) {
+          try {
+            localStorage.setItem(KEY, JSON.stringify(normalized));
+          } catch {
+            loadWarning =
+              "原有数据已载入，个人城市暂未保存。请释放浏览器空间后重试。";
+          }
+        }
+        return normalized;
       }
       throw Error("invalid");
     }
@@ -51,9 +70,15 @@ function load(): Workspace {
 function normalize(value: Workspace) {
   for (const project of value.projects) project.sceneTemplate ??= "treehouse";
   value.companions ??= {};
-  for (const member of value.members)
+  value.personalScenes ??= {};
+  for (const member of value.members) {
     value.companions[member.id] ??= companionOf(value, member);
-  value.schemaRevision = 2;
+    value.personalScenes[member.id] ??= {
+      stage: personalProgress(value, member.id).stage,
+      completionSerial: 0,
+    };
+  }
+  value.schemaRevision = 3;
   return value;
 }
 let data = load();
@@ -94,6 +119,8 @@ export const workspaceService = {
   getLoadWarning: () => loadWarning,
   saveTask(task: Task) {
     const next = structuredClone(data);
+    if (!next.projects.some((p) => p.id === task.projectId))
+      throw Error("请选择任务所属项目。");
     const idx = next.tasks.findIndex((t) => t.id === task.id);
     if (task.status === "done" && !task.deliverables.length)
       throw Error("请先提交成果，再完成任务。");
@@ -145,6 +172,14 @@ export const workspaceService = {
     if (pet && !pet.completedTaskIds.includes(t.id))
       pet.completedTaskIds.push(t.id);
     project.sceneStage = Math.max(before, after.stage);
+    const city = next.personalScenes![t.assigneeId];
+    if (city) {
+      city.stage = Math.max(
+        city.stage,
+        personalProgress(next, t.assigneeId).stage,
+      );
+      city.completionSerial += 1;
+    }
     if (after.stage > before)
       activity(
         next,

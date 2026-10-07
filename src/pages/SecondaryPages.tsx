@@ -6,14 +6,16 @@ import {
 } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import { Avatar } from "@/components/Avatar";
-import type { Task, Member } from "@/types";
+import type { Task, Member, Project } from "@/types";
 import { downloadFile } from "@/services/fileService";
 export function DeliverablesPage({
   tasks,
   members,
+  projects,
 }: {
   tasks: Task[];
   members: Member[];
+  projects?: Project[];
 }) {
   const entries = tasks.flatMap((t) =>
     t.deliverables.map((d) => ({ task: t, deliverable: d })),
@@ -22,8 +24,12 @@ export function DeliverablesPage({
     <section className="content-panel">
       <div className="section-heading">
         <div>
-          <h2>每一份成果，都值得被看见</h2>
-          <p>一起积累的想法、设计和作品。</p>
+          <h2>{projects ? "我的成果收藏" : "每一份成果，都值得被看见"}</h2>
+          <p>
+            {projects
+              ? "来自各团队项目中由你负责的任务。"
+              : "一起积累的想法、设计和作品。"}
+          </p>
         </div>
         <span className="count">{entries.length} 份成果</span>
       </div>
@@ -35,6 +41,11 @@ export function DeliverablesPage({
             </div>
             <h3>{d.name}</h3>
             <p>{task.title}</p>
+            {projects && (
+              <p className="form-help">
+                {projects.find((p) => p.id === task.projectId)?.name}
+              </p>
+            )}
             {d.type === "text" ? (
               <blockquote>{d.content}</blockquote>
             ) : d.type === "link" ? (

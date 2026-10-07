@@ -54,6 +54,7 @@ export type Activity = {
   createdAt: string;
 };
 export type Workspace = {
+  personalScenes?: Record<string, { stage: number; completionSerial: number }>;
   companions?: Record<string, Companion>;
   schemaRevision?: number;
   version: 1;

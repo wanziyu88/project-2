@@ -6,6 +6,7 @@ import type { Companion, Member, Workspace, Task } from "@/types";
 import { useCompanionUI } from "@/store/useCompanionUI";
 import { CompanionBody } from "./CompanionBody";
 import { companionOf } from "@/utils/companion";
+import { CURRENT_USER_ID } from "@/utils/personalProgress";
 function Resident({
   member,
   pet,
@@ -15,6 +16,7 @@ function Resident({
   onSelect,
   building,
   celebrating,
+  engineer = false,
 }: {
   member: Member;
   pet: Companion;
@@ -24,6 +26,7 @@ function Resident({
   onSelect: () => void;
   building: boolean;
   celebrating: boolean;
+  engineer?: boolean;
 }) {
   const ref = useRef<Group>(null),
     start = useRef(0);
@@ -41,6 +44,9 @@ function Resident({
   useFrame(({ clock }) => {
     if (!ref.current) return;
     const t = clock.elapsedTime;
+    ref.current.position.x =
+      position[0] +
+      (engineer && !reduced && building ? Math.sin(t * 2) * 0.12 : 0);
     ref.current.position.y =
       position[1] +
       (reduced
@@ -86,7 +92,13 @@ function Resident({
         onSelect();
       }}
     >
-      <CompanionBody pet={pet} />
+      <CompanionBody pet={pet} engineer={engineer} />
+      {engineer && !building && (
+        <mesh position={[0.12, -0.05, 0.25]} rotation={[-0.4, 0, 0.1]}>
+          <boxGeometry args={[0.25, 0.018, 0.18]} />
+          <meshStandardMaterial color="#c3e5e3" />
+        </mesh>
+      )}
       {building && (
         <mesh position={[0.22, -0.05, 0.15]}>
           <boxGeometry args={[0.18, 0.16, 0.16]} />
@@ -129,42 +141,51 @@ export function SceneResidents({
   onSelect,
   building,
   celebrating,
+  personal = false,
 }: {
   data: Workspace;
   tasks: Task[];
   onSelect: (id: string) => void;
   building: boolean;
   celebrating: string | null;
+  personal?: boolean;
 }) {
   return (
     <>
-      {data.members.map((m, i) => {
-        const recent = tasks
-          .filter((t) => t.assigneeId === m.id)
-          .flatMap((t) => t.deliverables)
-          .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
-        return (
-          <Resident
-            key={m.id}
-            member={m}
-            pet={companionOf(data, m)}
-            position={[
-              [-1.2, 2.4, 0.9, -2.5][i % 4],
-              -0.02,
-              [1.7, 0.4, 1.8, -0.4][i % 4],
-            ]}
-            task={
-              tasks.find(
-                (t) => t.assigneeId === m.id && t.status === "in_progress",
-              )?.title
-            }
-            recent={recent?.name}
-            onSelect={() => onSelect(m.id)}
-            building={building}
-            celebrating={celebrating === m.id}
-          />
-        );
-      })}
+      {data.members
+        .filter((m) => !personal || m.id === CURRENT_USER_ID)
+        .map((m, i) => {
+          const recent = tasks
+            .filter((t) => t.assigneeId === m.id)
+            .flatMap((t) => t.deliverables)
+            .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+          return (
+            <Resident
+              key={m.id}
+              member={m}
+              pet={companionOf(data, m)}
+              engineer={personal}
+              position={
+                personal
+                  ? [0.1, -0.02, 1.55]
+                  : [
+                      [-1.2, 2.4, 0.9, -2.5][i % 4],
+                      -0.02,
+                      [1.7, 0.4, 1.8, -0.4][i % 4],
+                    ]
+              }
+              task={
+                tasks.find(
+                  (t) => t.assigneeId === m.id && t.status === "in_progress",
+                )?.title
+              }
+              recent={recent?.name}
+              onSelect={() => onSelect(m.id)}
+              building={building}
+              celebrating={celebrating === m.id}
+            />
+          );
+        })}
     </>
   );
 }

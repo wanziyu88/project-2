@@ -1,7 +1,13 @@
 import { useEffect, useMemo } from "react";
 import { Color, SphereGeometry, Float32BufferAttribute } from "three";
 import type { Companion } from "@/types";
-export function CompanionBody({ pet }: { pet: Companion }) {
+export function CompanionBody({
+  pet,
+  engineer = false,
+}: {
+  pet: Companion;
+  engineer?: boolean;
+}) {
   const geometry = useMemo(() => {
     const g = new SphereGeometry(0.24, 24, 24),
       pos = g.attributes.position;
@@ -29,13 +35,32 @@ export function CompanionBody({ pet }: { pet: Companion }) {
           <meshBasicMaterial color="white" />
         </mesh>
       ))}
-      {pet.accessory === "hat" && (
+      {engineer && (
+        <group position={[0, 0.19, 0]}>
+          <mesh castShadow>
+            <sphereGeometry
+              args={[0.25, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2]}
+            />
+            <meshStandardMaterial color="#edc789" roughness={0.7} />
+          </mesh>
+          <mesh position={[0, 0, 0.035]} scale={[1, 1, 1.12]} castShadow>
+            <cylinderGeometry args={[0.29, 0.29, 0.04, 28]} />
+            <meshStandardMaterial color="#e1b875" roughness={0.7} />
+          </mesh>
+          <mesh position={[0, 0.13, 0]} rotation={[Math.PI / 2, 0, 0]}>
+            <torusGeometry args={[0.245, 0.014, 6, 24, Math.PI]} />
+            <meshStandardMaterial color="#fae5b3" />
+          </mesh>
+        </group>
+      )}
+      {!engineer && pet.accessory === "hat" && (
         <mesh position={[0, 0.3, 0]} rotation={[0, 0, 0.2]} castShadow>
           <coneGeometry args={[0.18, 0.34, 16]} />
           <meshStandardMaterial color={pet.color} />
         </mesh>
       )}
-      {pet.accessory === "ears" &&
+      {!engineer &&
+        pet.accessory === "ears" &&
         [-0.14, 0.14].map((x) => (
           <mesh
             key={x}
@@ -47,7 +72,7 @@ export function CompanionBody({ pet }: { pet: Companion }) {
             <meshStandardMaterial color={pet.color} />
           </mesh>
         ))}
-      {pet.accessory === "halo" && (
+      {!engineer && pet.accessory === "halo" && (
         <mesh position={[0, 0.38, 0]} rotation={[Math.PI / 2, 0, 0]}>
           <torusGeometry args={[0.19, 0.025, 8, 32]} />
           <meshStandardMaterial

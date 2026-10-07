@@ -13,7 +13,7 @@ import {
 } from "@phosphor-icons/react";
 export type PanelId =
   "projects" | "tasks" | "team" | "results" | "pet" | "settings";
-const entries = [
+const baseEntries = [
   { id: "projects", label: "项目与场景", Icon: FolderSimple },
   { id: "tasks", label: "任务空间", Icon: ListChecks },
   { id: "team", label: "团队成员", Icon: Users },
@@ -27,13 +27,27 @@ export function FloatingWorkspace({
   onActive,
   blocked,
   projectName,
+  personal = false,
 }: {
   children: (id: PanelId) => ReactNode;
   active: PanelId | null;
   onActive: (id: PanelId | null) => void;
   blocked: boolean;
   projectName: string;
+  personal?: boolean;
 }) {
+  const entries = baseEntries.map((e) => ({
+    ...e,
+    label: personal
+      ? (
+          {
+            tasks: "我的全部任务",
+            team: "我的团队项目",
+            results: "我的成果与进度",
+          } as Partial<Record<PanelId, string>>
+        )[e.id] || e.label
+      : e.label,
+  }));
   const [pinned, setPinned] = useState(false),
     [wide, setWide] = useState(false);
   const openTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
@@ -161,7 +175,12 @@ export function FloatingWorkspace({
         onInputCapture={() => setPinned(true)}
       >
         <header className="floating-heading">
-          <h1>{entries.find((e) => e.id === active)?.label}</h1>
+          <h1>
+            <small className="space-caption">
+              {personal ? "个人空间" : "团队项目"}
+            </small>
+            {entries.find((e) => e.id === active)?.label}
+          </h1>
           <div>
             {active === "tasks" && (
               <button
