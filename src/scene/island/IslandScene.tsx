@@ -10,7 +10,7 @@ import {
 } from "three";
 import { CloudLayer } from "./CloudLayer";
 import { IslandWater } from "./IslandWater";
-import { terrainHeight } from "./habitat";
+import { terrainHeight, DOCK_POSITION } from "./habitat";
 import { IslandMaterials, SandMaterial, WoodMaterial } from "./materials";
 import { islandGeometry, palmLeafGeometry, segmentTransform } from "./geometry";
 import {
@@ -552,7 +552,7 @@ function Details({ node, animate }: { node: IslandNode; animate: boolean }) {
         </>
       )}
       {node === 1 && (
-        <group position={[1.8, 0, 1.33]} rotation={[0, -0.2, 0]}>
+        <group position={DOCK_POSITION} rotation={[0, -0.2, 0]}>
           {[-0.22, 0.22].flatMap((x) =>
             [-0.1, 0.55].map((z) => (
               <Stem

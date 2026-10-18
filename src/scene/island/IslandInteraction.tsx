@@ -8,7 +8,8 @@ import {
 import { useThree } from "@react-three/fiber";
 import { Mesh, Raycaster, Vector2 } from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
-import { terrainHeight, waterHeight } from "./habitat";
+import { ellipseDistance, terrainHeight } from "./habitat";
+import { WaterStrokeSampler, type WaterStroke } from "./waterDynamics";
 
 export type GestureMode = "idle" | "water" | "rotate" | "pinch";
 export class GestureSession {
@@ -29,7 +30,7 @@ export class GestureSession {
 }
 type WaterBinding = {
   mesh: Mesh | null;
-  pulse: ((x: number, z: number) => void) | null;
+  pulse: ((stroke: WaterStroke) => void) | null;
 };
 const Context = createContext<WaterBinding>({ mesh: null, pulse: null });
 export const useWaterBinding = () => useContext(Context);
@@ -54,9 +55,9 @@ export function IslandInteraction({
       session = new GestureSession();
     const ray = new Raycaster(),
       mouse = new Vector2();
+    const sampler = new WaterStrokeSampler();
     let startX = 0,
       startY = 0,
-      last: [number, number] | null = null,
       auto = orbit.autoRotate;
     const hit = (event: PointerEvent) => {
       const r = canvas.getBoundingClientRect();
@@ -86,13 +87,14 @@ export function IslandInteraction({
         });
       for (const h of intersections) {
         if (h.object === binding.mesh) {
-          const x = h.point.x,
-            z = h.point.z;
-          if (terrainHeight(x, z) >= waterHeight(x, z) - 0.012) continue;
-          return [x, z] as [number, number];
+          const local = binding.mesh.worldToLocal(h.point.clone());
+          if (
+            ellipseDistance(local.x, local.z) <= 0 ||
+            terrainHeight(local.x, local.z) >= local.y - 0.008
+          )
+            continue;
+          return [local.x, local.z] as [number, number];
         }
-        // Transparent water side walls are a rotate target, while dry areas of the
-        // surface proxy were skipped above. Opaque objects really occlude the water.
         return null;
       }
       return null;
@@ -102,7 +104,7 @@ export function IslandInteraction({
       for (const id of session.pointers)
         if (canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
       session.cancel();
-      last = null;
+      sampler.reset();
       orbit.enableRotate = true;
       if (wasActive) orbit.autoRotate = auto;
       canvas.dataset.gesture = "idle";
@@ -117,7 +119,10 @@ export function IslandInteraction({
       }
       const point = enabled ? hit(event) : null;
       session.begin(event.pointerId, !!point);
-      last = point;
+      sampler.reset(
+        session.mode === "water" ? point : null,
+        event.timeStamp / 1000,
+      );
       orbit.autoRotate = false;
       orbit.enableRotate = session.mode !== "water";
       canvas.dataset.gesture = session.mode;
@@ -133,23 +138,25 @@ export function IslandInteraction({
       }
       if (Math.hypot(event.clientX - startX, event.clientY - startY) < 4)
         return;
-      const p = hit(event);
-      if (!p) {
-        last = null;
+      const point = hit(event);
+      if (!point) {
+        sampler.reset();
         return;
       }
-      if (!last || Math.hypot(p[0] - last[0], p[1] - last[1]) > 0.045) {
-        binding.pulse?.(...p);
-        last = p;
-      }
+      const stroke = sampler.move(point, event.timeStamp / 1000);
+      if (stroke) binding.pulse?.(stroke);
     };
     const up = (event: PointerEvent) => {
       if (!session.pointers.has(event.pointerId)) return;
+      if (session.mode === "water") {
+        const stroke = sampler.flush();
+        if (stroke) binding.pulse?.(stroke);
+      }
       session.end(event.pointerId);
       if (session.mode === "idle") {
         orbit.enableRotate = true;
         orbit.autoRotate = auto;
-        last = null;
+        sampler.reset();
         canvas.dataset.gesture = "idle";
         invalidate();
       }

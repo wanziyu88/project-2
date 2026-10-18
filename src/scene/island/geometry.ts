@@ -1,4 +1,14 @@
-import { HALF_X, HALF_Z, BOTTOM, terrainHeight, smoothstep } from "./habitat";
+import {
+  HALF_X,
+  HALF_Z,
+  BOTTOM,
+  terrainHeight,
+  smoothstep,
+  seabedBoundary,
+  sandSidePoint,
+  sandProfile,
+  SAND_ROUND_HEIGHT,
+} from "./habitat";
 import { BufferGeometry, Color, Float32BufferAttribute, Vector3 } from "three";
 
 type Point = [number, number, number];
@@ -21,16 +31,19 @@ function finish(vertices: number[], colors: number[]) {
   return geometry;
 }
 
-// One closed terrain surface spans seabed, shallows and the house plateau.
 export function islandGeometry(sand: boolean) {
   const vertices: number[] = [],
     colors: number[] = [];
-  const nx = 180,
-    nz = 144;
-  const point = (i: number, j: number): Point => {
-    const x = -HALF_X + (2 * HALF_X * i) / nx,
-      z = -HALF_Z + (2 * HALF_Z * j) / nz;
-    return [x, terrainHeight(x, z), z];
+  const rings = 96,
+    segments = 256;
+  const perimeter = Array.from({ length: segments }, (_, index) =>
+    seabedBoundary((index / segments) * Math.PI * 2),
+  );
+  const point = (ring: number, segment: number): Point => {
+    const edge = perimeter[segment % segments];
+    const positionX = (edge[0] * ring) / rings;
+    const positionZ = (edge[2] * ring) / rings;
+    return [positionX, terrainHeight(positionX, positionZ), positionZ];
   };
   const shade = (a: Point) => {
     const wet = smoothstep(-0.22, 0.15, a[1]);
@@ -39,35 +52,56 @@ export function islandGeometry(sand: boolean) {
       wet,
     );
   };
-  for (let i = 0; i < nx; i++)
-    for (let j = 0; j < nz; j++) {
-      const a = point(i, j),
-        b = point(i + 1, j),
-        c = point(i, j + 1),
-        e = point(i + 1, j + 1);
-      triangle(vertices, colors, a, c, b, shade(a));
-      triangle(vertices, colors, b, c, e, shade(e));
+  for (let ring = 0; ring < rings; ring++)
+    for (let segment = 0; segment < segments; segment++) {
+      const inner = point(ring, segment);
+      const outer = point(ring + 1, segment);
+      const nextInner = point(ring, segment + 1);
+      const nextOuter = point(ring + 1, segment + 1);
+      triangle(vertices, colors, inner, nextOuter, outer, shade(outer));
+      if (ring > 0)
+        triangle(vertices, colors, inner, nextInner, nextOuter, shade(inner));
     }
-  const edge: Point[] = [];
-  for (let i = 0; i <= nx; i++) edge.push(point(i, 0));
-  for (let j = 1; j <= nz; j++) edge.push(point(nx, j));
-  for (let i = nx - 1; i >= 0; i--) edge.push(point(i, nz));
-  for (let j = nz - 1; j > 0; j--) edge.push(point(0, j));
+  const surfaceVertexCount = vertices.length / 3;
   const side = new Color(sand ? "#d2c5a7" : "#c3cbbb");
-  for (let i = 0; i < edge.length; i++) {
-    const a = edge[i],
-      b = edge[(i + 1) % edge.length];
-    const c: Point = [a[0], BOTTOM, a[2]],
-      e: Point = [b[0], BOTTOM, b[2]];
-    triangle(vertices, colors, a, b, c, side);
-    triangle(vertices, colors, b, e, c, side);
-    triangle(vertices, colors, [0, BOTTOM, 0], c, e, side);
+  for (let segment = 0; segment < segments; segment++) {
+    const angle = (segment / segments) * Math.PI * 2;
+    const nextAngle = ((segment + 1) / segments) * Math.PI * 2;
+    const edge = perimeter[segment];
+    const nextEdge = perimeter[(segment + 1) % segments];
+    const layerHeight = (height: number, layer: number) =>
+      layer <= 8
+        ? height + ((BOTTOM + SAND_ROUND_HEIGHT - height) * layer) / 8
+        : BOTTOM + SAND_ROUND_HEIGHT * (1 - (layer - 8) / 12);
+    for (let layer = 0; layer < 20; layer++) {
+      const upper = sandSidePoint(angle, layerHeight(edge[1], layer));
+      const nextUpper = sandSidePoint(
+        nextAngle,
+        layerHeight(nextEdge[1], layer),
+      );
+      const lower = sandSidePoint(angle, layerHeight(edge[1], layer + 1));
+      const nextLower = sandSidePoint(
+        nextAngle,
+        layerHeight(nextEdge[1], layer + 1),
+      );
+      triangle(vertices, colors, upper, nextUpper, lower, side);
+      triangle(vertices, colors, nextUpper, nextLower, lower, side);
+    }
   }
+  const sideVertexEnd = vertices.length / 3;
+  for (let segment = 0; segment < segments; segment++)
+    triangle(
+      vertices,
+      colors,
+      [0, BOTTOM, 0],
+      sandSidePoint((segment / segments) * Math.PI * 2, BOTTOM),
+      sandSidePoint(((segment + 1) / segments) * Math.PI * 2, BOTTOM),
+      side,
+    );
   const geometry = finish(vertices, colors);
-  // Smooth only the terrain surface; the perimeter and underside keep crisp edges.
   const normals = geometry.getAttribute("normal");
   const normal = new Vector3();
-  for (let i = 0; i < nx * nz * 6; i++) {
+  for (let i = 0; i < surfaceVertexCount; i++) {
     const x = vertices[i * 3],
       z = vertices[i * 3 + 2],
       step = 0.002;
@@ -77,6 +111,33 @@ export function islandGeometry(sand: boolean) {
       (terrainHeight(x, z + step) - terrainHeight(x, z - step)) / (2 * step);
     normal.set(-dx, 1, -dz).normalize();
     normals.setXYZ(i, normal.x, normal.y, normal.z);
+  }
+  for (let vertex = surfaceVertexCount; vertex < sideVertexEnd; vertex++) {
+    const positionX = vertices[vertex * 3];
+    const height = vertices[vertex * 3 + 1];
+    const positionZ = vertices[vertex * 3 + 2];
+    const angle = Math.atan2(positionZ / HALF_Z, positionX / HALF_X);
+    // Invert the rounded profile's height to evaluate its tangent.
+    let lo = BOTTOM,
+      hi = Math.max(height, BOTTOM + SAND_ROUND_HEIGHT);
+    for (let step = 0; step < 20; step++) {
+      const mid = (lo + hi) / 2;
+      if (sandProfile(mid)[1] < height) lo = mid;
+      else hi = mid;
+    }
+    const h = (lo + hi) / 2;
+    const before = sandProfile(Math.max(BOTTOM, h - 0.00001));
+    const after = sandProfile(h + 0.00001);
+    const dy = after[1] - before[1],
+      ds = after[0] - before[0];
+    normal
+      .set(
+        height <= BOTTOM + 0.000001 ? 0 : (dy * Math.cos(angle)) / HALF_X,
+        -ds,
+        height <= BOTTOM + 0.000001 ? 0 : (dy * Math.sin(angle)) / HALF_Z,
+      )
+      .normalize();
+    normals.setXYZ(vertex, normal.x, normal.y, normal.z);
   }
   const uv: number[] = [];
   for (let i = 0; i < vertices.length; i += 3)

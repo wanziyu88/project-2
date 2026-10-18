@@ -61,13 +61,13 @@ export function CloudLayer({
         <group ref={ref} key={i} position={cloudPosition(i, 0)}>
           <Cloud
             seed={22 + i * 18}
-            bounds={[0.52, 0.095, 0.17]}
-            segments={lush ? 20 : 14}
-            volume={0.9}
+            bounds={[1.05, 0.11, 0.25]}
+            segments={lush ? 24 : 20}
+            volume={1.3}
             smallestVolume={0.08}
             growth={0}
             speed={0}
-            opacity={0.85}
+            opacity={0.78}
             fade={0}
             color="#ffffff"
             concentrate="inside"
