@@ -1,5 +1,15 @@
-import { useEffect, useMemo } from "react";
-import { useLoader } from "@react-three/fiber";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  createPlacementConstraint,
+  readPlacements,
+  STICKER_STORAGE,
+  RESET_STICKERS,
+  type Placements,
+  type Point,
+} from "./stickerPlacement";
+import { stickerColorShader } from "./stickerColors";
+import { StickerPeel, type PeelHandle } from "./StickerPeel";
+import { useLoader, type ThreeEvent } from "@react-three/fiber";
 import {
   BufferGeometry,
   Float32BufferAttribute,
@@ -11,13 +21,14 @@ import {
   SRGBColorSpace,
   TextureLoader,
   type Texture,
+  Vector3,
 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { Vec3 } from "./boxHouseConfig";
 import contours from "./assets/sticker-contours.json";
 import sourceUrl from "./assets/sticker-reference.png";
 
-/** Original pixels, shared by every sticker. No procedural redraw or recoloring. */
+/** Original artwork remains the shared source; print colors are mapped in the material. */
 export function useStickerAtlas() {
   const texture = useLoader(TextureLoader, sourceUrl);
   return useMemo(() => {
@@ -27,45 +38,45 @@ export function useStickerAtlas() {
   }, [texture]);
 }
 
-type Sticker = {
+export type Sticker = {
   id: number;
   at: Vec3;
   size: [number, number];
   rotation: Vec3;
   early?: boolean;
 };
-const lid: Sticker[] = [
+export const lid: Sticker[] = [
   ...[0, 1, 2, 3].map((id, i) => ({
     id,
-    at: [-2.13, 0.323, [0.68, 1.63, 2.58, 3.55][i]] as Vec3,
-    size: [0.91, 0.82] as [number, number],
+    at: [-2.05, 0.323, [0.48, 1.35, 2.2, 3.05][i]] as Vec3,
+    size: [0.82, 0.7] as [number, number],
     rotation: [-Math.PI / 2, 0, [-0.1, 0.08, -0.07, 0.09][i]] as Vec3,
     early: i < 3,
   })),
   ...[4, 6, 7, 10].map((id, i) => ({
     id,
-    at: [2.07, 0.323, [0.68, 1.63, 2.58, 3.55][i]] as Vec3,
-    size: [0.86, 0.84] as [number, number],
+    at: [2.04, 0.323, [0.48, 1.35, 2.2, 3.05][i]] as Vec3,
+    size: [0.82, 0.7] as [number, number],
     rotation: [-Math.PI / 2, 0, [0.08, -0.08, 0.06, -0.07][i]] as Vec3,
     early: i < 3,
   })),
   ...[9, 11].map((id, i) => ({
     id,
-    at: [-0.66 + i * 1.25, 0.323, 0.53] as Vec3,
-    size: [1.04, 0.63] as [number, number],
+    at: [-0.66 + i * 1.25, 0.323, 0.3] as Vec3,
+    size: [0.94, 0.42] as [number, number],
     rotation: [-Math.PI / 2, 0, i ? 0.05 : -0.05] as Vec3,
   })),
   ...[14, 21].map((id, i) => ({
     id,
-    at: [-0.66 + i * 1.25, 0.323, 4.02] as Vec3,
-    size: [1.02, 0.49] as [number, number],
+    at: [-0.66 + i * 1.25, 0.323, 3.31] as Vec3,
+    size: [0.94, 0.42] as [number, number],
     rotation: [-Math.PI / 2, 0, i ? -0.04 : 0.04] as Vec3,
   })),
 ];
 const base: Sticker[] = [
   ...[12, 15, 22].map((id, i) => ({
     id,
-    at: [[-1.05, 1.02, 2.4][i], 0.57, 2.223] as Vec3,
+    at: [[-1.05, 1.02, 2.2][i], 0.57, 1.823] as Vec3,
     size: [0.52, 0.55] as [number, number],
     rotation: [0, 0, i ? 0.07 : -0.08] as Vec3,
     early: i < 2,
@@ -73,15 +84,15 @@ const base: Sticker[] = [
   ...[-1, 1].flatMap((side) =>
     (side < 0 ? [5, 8, 13, 16] : [17, 18, 19, 20]).map((id, i) => ({
       id,
-      at: [side * 3.023, 0.58, [-1.5, -0.5, 0.5, 1.5][i]] as Vec3,
-      size: [0.7, 0.64] as [number, number],
+      at: [side * 2.623, 0.58, [-1.25, -0.42, 0.42, 1.25][i]] as Vec3,
+      size: [0.65, 0.64] as [number, number],
       rotation: [0, (side * Math.PI) / 2, i % 2 ? 0.06 : -0.06] as Vec3,
     })),
   ),
 ];
 
 /** Each contour is a real thin paper model; face UVs sample the untouched atlas. */
-function buildSticker(s: Sticker) {
+function buildSticker(s: Sticker, localOnly = false) {
   const item = contours[s.id];
   const [x0, y0, x1, y1] = item.bounds;
   const scale = Math.min(s.size[0] / (x1 - x0), s.size[1] / (y1 - y0));
@@ -135,14 +146,23 @@ function buildSticker(s: Sticker) {
     });
   }
   const front = mergeGeometries(faces)!;
+  front.setAttribute(
+    "stickerId",
+    new Float32BufferAttribute(
+      new Float32Array(front.attributes.position.count).fill(s.id),
+      1,
+    ),
+  );
   faces.forEach((g) => g.dispose());
   const edge = new BufferGeometry();
   edge.setAttribute("position", new Float32BufferAttribute(edges, 3));
   edge.computeVertexNormals();
   const matrix = new Matrix4().makeRotationFromEuler(new Euler(...s.rotation));
   for (const g of [front, edge]) {
-    g.applyMatrix4(matrix);
-    g.translate(...s.at);
+    if (!localOnly) {
+      g.applyMatrix4(matrix);
+      g.translate(...s.at);
+    }
   }
   return { front, edge, id: item.id };
 }
@@ -151,15 +171,140 @@ export function CaseStickers({
   part,
   stage,
   texture,
+  motionEnabled = true,
+  ready = () => true,
 }: {
   part: "lid" | "base";
   stage: number;
   texture: Texture;
+  motionEnabled?: boolean;
+  ready?: () => boolean;
 }) {
+  const [positions, setPositions] = useState<Placements>(readPlacements);
+  const constraints = useMemo(
+    () => new Map(lid.map((s) => [s.id, createPlacementConstraint(s)])),
+    [],
+  );
+  const defaults = useMemo(
+    () =>
+      Object.fromEntries(
+        lid.map((s) => {
+          const rule = constraints.get(s.id)!;
+          const original: Point = [s.at[0], s.at[2]];
+          if (rule.valid(original)) return [s.id, original];
+          // Only adjust an initially unsafe placement by the nearest legal displacement.
+          for (let radius = 0.01; radius < 1; radius += 0.01)
+            for (let j = 0; j < 72; j++) {
+              const p: Point = [
+                original[0] + radius * Math.cos((j * Math.PI) / 36),
+                original[1] + radius * Math.sin((j * Math.PI) / 36),
+              ];
+              if (rule.valid(p)) return [s.id, p];
+            }
+          return [s.id, original];
+        }),
+      ),
+    [constraints],
+  );
+  const placed = useMemo(
+    () =>
+      (part === "lid" ? lid : base).map((s) => {
+        if (part !== "lid") return s;
+        const saved = positions[s.id];
+        const at =
+          saved && constraints.get(s.id)!.valid(saved.at)
+            ? saved.at
+            : defaults[s.id];
+        return {
+          ...s,
+          at: [
+            at[0],
+            s.at[1] + Math.min(saved?.order || 0, 1000) * 0.00001,
+            at[1],
+          ] as Vec3,
+        };
+      }),
+    [part, positions, constraints, defaults],
+  );
+  const [active, setActive] = useState<{
+    sticker: Sticker;
+    point: Vector3;
+    press?: ThreeEvent<PointerEvent>;
+  } | null>(null);
+  const handle = useRef<PeelHandle | null>(null);
+  useEffect(() => {
+    const reset = () => {
+      setActive(null);
+      setPositions({});
+      try {
+        localStorage.removeItem(STICKER_STORAGE);
+      } catch {
+        /* private mode */
+      }
+    };
+    window.addEventListener(RESET_STICKERS, reset);
+    return () => window.removeEventListener(RESET_STICKERS, reset);
+  }, []);
+  const commit = (id: number, at: Point) => {
+    setPositions((previous) => {
+      const next = {
+        ...previous,
+        [id]: {
+          at,
+          order:
+            Math.max(0, ...Object.values(previous).map((p) => p.order)) + 1,
+        },
+      };
+      try {
+        localStorage.setItem(
+          STICKER_STORAGE,
+          JSON.stringify({ version: 1, positions: next }),
+        );
+      } catch {
+        /* session placement remains usable */
+      }
+      return next;
+    });
+  };
+  const layouts = placed.filter((s) => stage === 1 || s.early);
+  const activate = (e: ThreeEvent<PointerEvent>, pressed = false) => {
+    e.stopPropagation();
+    if (!ready() || active) return;
+    if (e.buttons && !pressed) {
+      handle.current?.move(e);
+      return;
+    }
+    const hit = model.parts.find(
+      (p) =>
+        (e.faceIndex ?? -1) >= p.firstTriangle &&
+        (e.faceIndex ?? -1) < p.firstTriangle + p.triangleCount,
+    );
+    const sticker = layouts.find((s) => contours[s.id].id === hit?.id);
+    if (sticker)
+      setActive({
+        sticker,
+        point: e.point.clone(),
+        press: pressed ? e : undefined,
+      });
+  };
+  const activeHit = useMemo(
+    () => (active ? buildSticker(active.sticker, true) : null),
+    [active?.sticker],
+  );
+  useEffect(
+    () => () => {
+      activeHit?.front.dispose();
+      activeHit?.edge.dispose();
+    },
+    [activeHit],
+  );
+  useEffect(() => {
+    setActive(null);
+  }, [stage]);
   const model = useMemo(() => {
-    const pieces = (part === "lid" ? lid : base)
-      .filter((s) => stage === 1 || s.early)
-      .map(buildSticker);
+    const pieces = placed
+      .filter((s) => (stage === 1 || s.early) && s.id !== active?.sticker.id)
+      .map((s) => buildSticker(s));
     const front = mergeGeometries(pieces.map((p) => p.front))!;
     const edge = mergeGeometries(pieces.map((p) => p.edge))!;
     let firstTriangle = 0;
@@ -177,7 +322,7 @@ export function CaseStickers({
       return entry;
     });
     return { front, edge, parts };
-  }, [part, stage]);
+  }, [placed, stage, active?.sticker.id]);
   useEffect(
     () => () => {
       model.front.dispose();
@@ -193,11 +338,34 @@ export function CaseStickers({
     >
       <mesh
         name={`${part}-sticker-print`}
+        onPointerMove={activate}
+        onPointerDown={(e) => activate(e, true)}
+        onPointerUp={(e) => {
+          e.stopPropagation();
+          handle.current?.up(e);
+        }}
+        onClick={(e) => e.stopPropagation()}
         geometry={model.front}
         userData={{ parts: model.parts, explodeWithParent: true }}
       >
         <meshBasicMaterial
           map={texture}
+          onBeforeCompile={(shader) => {
+            shader.vertexShader =
+              "attribute float stickerId; varying float vStickerId;\n" +
+              shader.vertexShader.replace(
+                "#include <begin_vertex>",
+                "#include <begin_vertex>\nvStickerId = stickerId;",
+              );
+            shader.fragmentShader =
+              "varying float vStickerId;\n" +
+              stickerColorShader +
+              shader.fragmentShader.replace(
+                "#include <map_fragment>",
+                "#include <map_fragment>\ndiffuseColor.rgb = stickerColor(diffuseColor.rgb, vStickerId);",
+              );
+          }}
+          customProgramCacheKey={() => "boxhouse-sticker-palette-v1"}
           toneMapped={false}
           polygonOffset
           polygonOffsetFactor={-1}
@@ -215,6 +383,26 @@ export function CaseStickers({
           side={DoubleSide}
         />
       </mesh>
+      {active && activeHit && (
+        <StickerPeel
+          key={active.sticker.id}
+          sticker={active.sticker}
+          texture={texture}
+          hitGeometry={activeHit.front}
+          handle={handle}
+          initialPoint={active.point}
+          initialPress={active.press}
+          motionEnabled={motionEnabled}
+          ready={ready}
+          placement={
+            part === "lid" ? constraints.get(active.sticker.id) : undefined
+          }
+          onPlace={
+            part === "lid" ? (at) => commit(active.sticker.id, at) : undefined
+          }
+          onRest={() => setActive(null)}
+        />
+      )}
     </group>
   );
 }

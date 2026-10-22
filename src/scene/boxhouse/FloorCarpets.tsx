@@ -20,9 +20,9 @@ function Pile({ circle = false }: { circle?: boolean }) {
       (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
     for (let i = 0; i < count; i++) {
       const a = rand() * Math.PI * 2,
-        r = Math.sqrt(rand()) * 1.1;
-      const x = circle ? -1.62 + Math.cos(a) * r : (rand() - 0.5) * 5.52;
-      const z = circle ? -0.12 + Math.sin(a) * r : (rand() - 0.5) * 3.92;
+        r = Math.sqrt(rand()) * 0.78;
+      const x = circle ? -1.62 + Math.cos(a) * r : (rand() - 0.5) * 4.8;
+      const z = circle ? -0.45 + Math.sin(a) * r : (rand() - 0.5) * 3.2;
       const h = 0.006 + rand() * (circle ? 0.004 : 0.008);
       dummy.position.set(x, (circle ? 0.257 : 0.224) + h / 2, z);
       dummy.scale.set(0.018 + rand() * 0.016, h, 0.018 + rand() * 0.016);
@@ -53,8 +53,8 @@ function Pile({ circle = false }: { circle?: boolean }) {
 export function FloorCarpets({ round }: { round: boolean }) {
   const baseGeometry = useMemo(() => {
     const s = new Shape(),
-      x = 2.8,
-      z = 2,
+      x = 2.45,
+      z = 1.65,
       r = 0.16;
     s.moveTo(-x + r, -z);
     s.lineTo(x - r, -z);
@@ -106,8 +106,8 @@ export function FloorCarpets({ round }: { round: boolean }) {
       <Pile />
       {round && (
         <>
-          <mesh position={[-1.62, 0.248, -0.12]} receiveShadow>
-            <cylinderGeometry args={[1.12, 1.12, 0.018, 64]} />
+          <mesh position={[-1.62, 0.248, -0.45]} receiveShadow>
+            <cylinderGeometry args={[0.8, 0.8, 0.018, 64]} />
             <meshPhysicalMaterial
               color="#355e58"
               roughness={0.96}

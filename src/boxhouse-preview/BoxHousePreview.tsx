@@ -1,3 +1,4 @@
+import { RESET_STICKERS } from "../scene/boxhouse/stickerPlacement";
 import {
   Component,
   Suspense,
@@ -122,6 +123,12 @@ function Diagnostics() {
     gl.domElement.dataset.triangles = String(gl.info.render.triangles);
     gl.domElement.dataset.drawCalls = String(gl.info.render.calls);
     gl.domElement.dataset.frames = String(frames.current);
+    const peels: unknown[] = [];
+    scene.traverse((object) => {
+      if (object.name.startsWith("sticker-peel-") && object.userData.peel)
+        peels.push({ name: object.name, ...object.userData.peel });
+    });
+    gl.domElement.dataset.stickerPeels = JSON.stringify(peels);
     const p95 = (list: number[]) =>
       list.length
         ? list
@@ -212,7 +219,7 @@ export default function BoxHousePreview() {
       </header>
       <section className="bh-stage" aria-label="可旋转与开合的箱屋三维场景">
         <div className="bh-intro">
-          <p>玩偶之家</p>
+          <p>方寸之间</p>
           <h1>箱中小屋</h1>
           <span>
             {resolved.complete
@@ -298,6 +305,8 @@ export default function BoxHousePreview() {
         <p className="bh-gesture" aria-live="polite">
           {reduced ? "已减少动态效果 · " : ""}点击上盖开合 · 拖动旋转 ·
           滚轮或双指缩放
+          <br />
+          悬停贴纸卷边 · 上盖贴纸可拖动摆放，自动避让窗户
         </p>
       </section>
       {panel && (
@@ -400,6 +409,11 @@ export default function BoxHousePreview() {
               <button onClick={() => changeView("front")}>正面</button>
               <button onClick={() => changeView("side")}>侧面</button>
               <button onClick={() => changeView("back")}>背面</button>
+              <button
+                onClick={() => window.dispatchEvent(new Event(RESET_STICKERS))}
+              >
+                重置上盖贴纸
+              </button>
             </div>
             <label>
               <input

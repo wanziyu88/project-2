@@ -1,3 +1,4 @@
+import { boxHouseMembers } from "@/utils/boxHouseProgress";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Toaster, toast } from "sonner";
 import {
@@ -51,10 +52,13 @@ export default function ImmersiveApp() {
     tasks = personal
       ? personalTasks(data)
       : data.tasks.filter((t) => t.projectId === project?.id);
+  const teamMembers = personal
+    ? data.members
+    : boxHouseMembers(project, data.members);
   useEffect(() => {
     document.documentElement.classList.remove("dark");
     const warning = workspaceService.getLoadWarning();
-    if (warning) toast.warning(warning);
+    if (warning) toast.warning(warning, { id: "workspace-load-warning" });
   }, []);
   useEffect(() => {
     if (ui.space === "team") {
@@ -131,7 +135,7 @@ export default function ImmersiveApp() {
                 ? ui.setCreatingTask(true)
                 : setCreateProject(true)
             }
-            members={data.members}
+            members={teamMembers}
             projects={data.projects}
           />
         </>
@@ -164,7 +168,11 @@ export default function ImmersiveApp() {
           {teamTab === "activity" ? (
             <RightPanel data={data} project={project} tasks={tasks} />
           ) : (
-            <MembersPage tasks={tasks} members={data.members} />
+            <MembersPage
+              tasks={tasks}
+              members={teamMembers}
+              project={project}
+            />
           )}
         </>
       );
@@ -189,12 +197,18 @@ export default function ImmersiveApp() {
             personal ? (
               <PersonalProgress data={data} />
             ) : (
-              project && <WorldProgress project={project} tasks={tasks} />
+              project && (
+                <WorldProgress
+                  project={project}
+                  tasks={tasks}
+                  members={teamMembers}
+                />
+              )
             )
           ) : (
             <DeliverablesPage
               tasks={tasks}
-              members={data.members}
+              members={teamMembers}
               projects={personal ? data.projects : undefined}
             />
           )}
@@ -288,7 +302,13 @@ export default function ImmersiveApp() {
           <span>
             鼠标移到边缘，展开你的工具
             <br />
-            <small>拖动旋转 · 滚轮缩放 · 点击精灵互动</small>
+            <small>
+              {!personal && project?.sceneTemplate === "pond"
+                ? "拖动水面划水 · 拖动陆地旋转 · 点击精灵互动"
+                : !personal && project?.sceneTemplate === "dollhouse"
+                  ? "点击箱盖开合 · 上盖贴纸可拖动摆放"
+                  : "拖动旋转 · 滚轮缩放 · 点击精灵互动"}
+            </small>
           </span>
           <button
             aria-label="知道了"

@@ -40,6 +40,13 @@ export function ProjectDialog({
           onSubmit={(e) => {
             e.preventDefault();
             if (!name.trim() || !team.trim()) return;
+            const submittedDeadline = String(
+              new FormData(e.currentTarget).get("deadline") || deadline,
+            );
+            if (!submittedDeadline) {
+              toast.error("请选择目标完成日期");
+              return;
+            }
             try {
               const id = crypto.randomUUID();
               workspaceService.createProject({
@@ -47,7 +54,7 @@ export function ProjectDialog({
                 name: name.trim(),
                 teamName: team.trim(),
                 description,
-                deadline,
+                deadline: submittedDeadline,
                 colors: {},
                 sceneStage: 0,
                 sceneTemplate: template,
@@ -93,6 +100,7 @@ export function ProjectDialog({
             <input
               required
               type="date"
+              name="deadline"
               value={deadline}
               onChange={(e) => setDeadline(e.target.value)}
             />
@@ -128,7 +136,10 @@ export function ProjectDialog({
             </Suspense>
           )}
           <p className="form-help">
-            场景选定后与项目绑定。当前为本地保存与 4 位演示成员。
+            场景选定后与项目绑定。
+            {template === "dollhouse"
+              ? "方寸之间由三位伙伴分别建设箱体、家具和细节。"
+              : "当前为本地保存与 5 位演示成员。"}
           </p>
           <button className="primary-button full-width" type="submit">
             开启我们的项目

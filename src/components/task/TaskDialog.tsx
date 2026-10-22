@@ -1,3 +1,4 @@
+import { boxHouseMembers } from "@/utils/boxHouseProgress";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Trash, PaperPlaneTilt } from "@phosphor-icons/react";
@@ -47,6 +48,13 @@ function TaskEditor({ task, close }: { task?: Task; close: () => void }) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [hasEdits, setHasEdits] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const members = boxHouseMembers(
+    data.projects.find((p) => p.id === projectId),
+    data.members,
+  );
+  const validAssignee = members.some((m) => m.id === assignee)
+    ? assignee
+    : members[0]?.id || "";
   const current = data.tasks.find((t) => t.id === task?.id) || task;
   function save() {
     if (!title.trim()) {
@@ -64,7 +72,7 @@ function TaskEditor({ task, close }: { task?: Task; close: () => void }) {
         projectId,
         title: title.trim(),
         description,
-        assigneeId: assignee,
+        assigneeId: validAssignee,
         weight,
         priority,
         deadline,
@@ -169,10 +177,10 @@ function TaskEditor({ task, close }: { task?: Task; close: () => void }) {
             <label>
               负责人
               <select
-                value={assignee}
+                value={validAssignee}
                 onChange={(e) => setAssignee(e.target.value)}
               >
-                {data.members.map((m) => (
+                {members.map((m) => (
                   <option key={m.id} value={m.id}>
                     {m.name}
                     {m.id === "lin" ? "（我）" : ""}

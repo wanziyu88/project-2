@@ -10,12 +10,12 @@ describe("真实成果驱动的加权进度", () => {
       completed: 0,
       total: 0,
     }));
-  it("示例项目按权重计算为 50%", () =>
+  it("五人示例项目按权重计算完成比例", () =>
     expect(progressOf(createSeed().tasks)).toEqual({
-      percent: 50,
+      percent: 56,
       stage: 3,
-      completed: 8,
-      total: 16,
+      completed: 10,
+      total: 18,
     }));
   it("没有成果的完成任务不计入进度", () => {
     const tasks = createSeed().tasks;

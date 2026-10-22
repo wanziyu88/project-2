@@ -52,11 +52,11 @@ export const PALETTE = {
 };
 export type Palette = typeof PALETTE;
 export const SIZE = {
-  width: 6,
-  depth: 4.4,
+  width: 5.2,
+  depth: 3.6,
   height: 1.15,
   hingeY: 1.18,
-  hingeZ: -2.2,
+  hingeZ: -1.8,
   lidThickness: 0.32,
 };
 export function nodeFor(value: unknown): Node {
@@ -78,7 +78,9 @@ export function resolveProgress(raw: BoxHouseProgress) {
   if (!lid && (furniture >= 0.6 || details > 0))
     waiting.push("箱体建到 0.6 后，上盖置物与装饰就会出现。");
   if (base && details >= 0.6 && furniture < 0.6)
-    waiting.push("桌面与柜板建到 0.6 后，书本和杯子就会就位。");
+    waiting.push(
+      "桌面与柜板建到 0.6 后，书本、杯子和坐在粉色凳子上的小女孩就会就位。",
+    );
   return {
     shell,
     furniture,
@@ -100,7 +102,7 @@ export function rigPose(value: number) {
     ladderRoot: -Math.PI + (1 + Math.PI) * smooth((value - 0.81) / 0.13),
     ladderFold: -Math.PI * (1 - smooth((value - 0.94) / 0.06)),
     ladderY: 0.84 + 0.42 * smooth((value - 0.72) / 0.05),
-    ladderZ: 2 + 0.25 * smooth((value - 0.77) / 0.04),
+    ladderZ: SIZE.depth / 2 - 0.2 + 0.25 * smooth((value - 0.77) / 0.04),
     latch: smooth(value / 0.06),
   };
 }
@@ -111,20 +113,20 @@ export interface Volume {
 }
 // Also used by the model: furniture stays below the lid's swept volume.
 export const BASE_VOLUMES: Volume[] = [
-  { name: "bed", center: [-1.62, 0.52, -0.25], size: [1.42, 0.68, 2.08] },
-  { name: "desk", center: [0.22, 0.46, -0.55], size: [1.42, 0.56, 0.78] },
-  { name: "stool", center: [0.26, 0.41, 0.48], size: [0.57, 0.46, 0.57] },
-  { name: "cabinet", center: [1.85, 0.51, -0.85], size: [1.16, 0.66, 1.02] },
-  { name: "plant", center: [2.16, 0.52, 0.91], size: [0.52, 0.68, 0.52] },
+  { name: "bed", center: [-1.7, 0.52, -0.55], size: [1.42, 0.68, 2.08] },
+  { name: "desk", center: [0.1, 0.46, -0.55], size: [1.42, 0.56, 0.78] },
+  { name: "stool", center: [0.1, 0.4, 0.32], size: [0.57, 0.46, 0.57] },
+  { name: "cabinet", center: [1.85, 0.51, -1.05], size: [1.16, 0.66, 1.02] },
+  { name: "plant", center: [2.12, 0.52, 0.75], size: [0.52, 0.68, 0.52] },
 ];
 export const GIRL_VOLUME: Volume = {
   name: "girl",
-  center: [-0.55, 0.554, 1.2],
-  size: [0.62, 0.62, 0.7],
+  center: [0.1, 0.745, 0.25],
+  size: [0.44, 0.75, 0.5],
 };
 BASE_VOLUMES.push(GIRL_VOLUME);
 export const LID_VOLUMES: Volume[] = [
-  { name: "leftShelf", center: [-1.92, 0.04, 1.04], size: [1.02, 0.34, 0.08] },
-  { name: "rightShelf", center: [1.9, 0.04, 2.67], size: [1.12, 0.34, 0.08] },
-  { name: "books", center: [1.88, 0.06, 2.91], size: [0.8, 0.18, 0.4] },
+  { name: "leftShelf", center: [-1.92, 0.04, 0.64], size: [1.02, 0.34, 0.08] },
+  { name: "rightShelf", center: [1.9, 0.04, 2.27], size: [1.12, 0.34, 0.08] },
+  { name: "books", center: [1.88, 0.06, 2.51], size: [0.8, 0.18, 0.4] },
 ];

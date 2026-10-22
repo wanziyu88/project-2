@@ -158,7 +158,7 @@ export function BoxHouseScene({
     if (mounts.current) {
       const m = cableMath;
       [-2.41, -1.95].forEach((x, i) => {
-        m.a.set(x, 1.1, 2.16);
+        m.a.set(x, 1.1, SIZE.depth / 2 - 0.04);
         m.b.set(x, pose.ladderY, pose.ladderZ);
         m.direction.subVectors(m.b, m.a);
         const length = m.direction.length();
@@ -173,9 +173,9 @@ export function BoxHouseScene({
     }
     if (wire.current) {
       const m = cableMath;
-      m.curve.points[0].set(2.64, 0.98, -1.62);
+      m.curve.points[0].set(2.24, 0.98, -1.22);
       m.curve.points[3]
-        .set(2.64, 0.06, 3.3)
+        .set(2.24, 0.06, 2.9)
         .applyAxisAngle(new Vector3(1, 0, 0), -pose.angle)
         .add(new Vector3(0, SIZE.hingeY, SIZE.hingeZ));
       m.curve.points[1].lerpVectors(m.curve.points[0], m.curve.points[3], 0.3);
@@ -264,10 +264,13 @@ export function BoxHouseScene({
             />
             <CaseStickers
               part="base"
+              key={`base-${open}-${motionEnabled}-${paused}`}
+              motionEnabled={motionEnabled}
+              ready={() => !motion.current.busy && !paused}
               stage={resolved.details}
               texture={stickers}
             />
-            {resolved.details >= 0.6 && (
+            {resolved.details >= 0.6 && resolved.furniture >= 0.6 && (
               <GirlResident
                 animate={
                   resolved.details === 1 && motionEnabled && !paused && open
@@ -294,6 +297,9 @@ export function BoxHouseScene({
                 <LidFurniture stage={resolved.furniture} />
                 <CaseStickers
                   part="lid"
+                  key={`lid-${open}-${motionEnabled}-${paused}`}
+                  motionEnabled={motionEnabled}
+                  ready={() => !motion.current.busy && !paused}
                   stage={resolved.details}
                   texture={stickers}
                 />
@@ -318,7 +324,7 @@ export function BoxHouseScene({
             <group
               name="boxhouse-ladder"
               ref={ladder}
-              position={[-2.18, 0.84, 2]}
+              position={[-2.18, 0.84, SIZE.depth / 2 - 0.2]}
             >
               <LadderSegment color={colors.wood} />
               {[-0.23, 0.23].map((x) => (
@@ -345,7 +351,7 @@ export function BoxHouseScene({
           </>
         )}
         {resolved.shell === 1 && (
-          <group ref={latch} position={[0, 1.03, 2.23]}>
+          <group ref={latch} position={[0, 1.03, SIZE.depth / 2 + 0.03]}>
             {[-1.65, 1.65].map((x) => (
               <Block
                 key={x}

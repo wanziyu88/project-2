@@ -1,3 +1,5 @@
+import { MODULES as BOX_MODULES } from "@/scene/boxhouse/boxHouseConfig";
+import { boxHouseMembers } from "@/utils/boxHouseProgress";
 import {
   FileText,
   DownloadSimple,
@@ -8,6 +10,7 @@ import { toast } from "sonner";
 import { Avatar } from "@/components/Avatar";
 import type { Task, Member, Project } from "@/types";
 import { downloadFile } from "@/services/fileService";
+import { MODULES } from "@/scene/island/islandConfig";
 export function DeliverablesPage({
   tasks,
   members,
@@ -93,9 +96,11 @@ export function DeliverablesPage({
 export function MembersPage({
   tasks,
   members,
+  project,
 }: {
   tasks: Task[];
   members: Member[];
+  project?: Project;
 }) {
   return (
     <section className="content-panel">
@@ -107,7 +112,7 @@ export function MembersPage({
         <Users size={24} />
       </div>
       <div className="members-grid">
-        {members.map((m) => {
+        {boxHouseMembers(project, members).map((m) => {
           const mine = tasks.filter((t) => t.assigneeId === m.id);
           return (
             <article className="member-card" key={m.id}>
@@ -117,6 +122,24 @@ export function MembersPage({
                 {m.id === "lin" ? " · 我" : ""}
               </h3>
               <p>{m.role}</p>
+              {project?.sceneTemplate === "pond" && (
+                <p>
+                  负责建设 ·{" "}
+                  {MODULES.find(
+                    (module) =>
+                      project.islandConstruction?.owners[module.id] === m.id,
+                  )?.name || "待确认"}
+                </p>
+              )}
+              {project?.sceneTemplate === "dollhouse" && (
+                <p>
+                  负责建设 ·{" "}
+                  {BOX_MODULES.find(
+                    (module) =>
+                      project.boxHouseConstruction?.owners[module.id] === m.id,
+                  )?.name || "待确认"}
+                </p>
+              )}
               <div className="member-stats">
                 <span>
                   <strong>

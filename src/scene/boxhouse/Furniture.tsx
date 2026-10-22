@@ -15,13 +15,14 @@ export function BaseFurniture({
   const feetAt = (x: number, z: number) =>
     (round &&
     Math.hypot(
-      Math.max(0, Math.abs(x) - 0.06),
-      Math.max(0, Math.abs(z - 0.13) - 0.06),
-    ) < 1.12
+      Math.max(0, Math.abs(x - 0.08) - 0.06),
+      Math.max(0, Math.abs(z - 0.1) - 0.06),
+    ) < 0.8
       ? 0.267
       : floor) - lift;
   const bed = BASE_VOLUMES[0].center,
     desk = BASE_VOLUMES[1].center,
+    stool = BASE_VOLUMES[2].center,
     cabinet = BASE_VOLUMES[3].center;
   return (
     <group name="boxhouse-furniture">
@@ -145,28 +146,24 @@ export function BaseFurniture({
         )}
       </group>
       {stage >= 0.6 && (
-        <group position={[0.26, 0, 0.48]}>
+        <group position={[stool[0], 0, stool[2]]}>
           {[-1, 1].flatMap((x) =>
             [-1, 1].map((z) => (
               <Rod
                 key={`${x},${z}`}
                 a={[x * 0.18, floor, z * 0.18]}
-                b={[x * 0.13, 0.48, z * 0.13]}
+                b={[x * 0.13, 0.43, z * 0.13]}
                 color={p.wood}
                 radius={0.035}
               />
             )),
           )}
-          <mesh position={[0, 0.49, 0]} castShadow>
+          <mesh position={[0, 0.44, 0]} castShadow>
             <cylinderGeometry args={[0.28, 0.26, 0.09, 20]} />
             <meshStandardMaterial color={p.lightWood} />
           </mesh>
-          {stage === 1 && (
-            <Ball
-              at={[0, 0.55, 0]}
-              scale={[0.27, 0.065, 0.27]}
-              color={p.pink}
-            />
+          {stage >= 0.6 && (
+            <Ball at={[0, 0.5, 0]} scale={[0.27, 0.06, 0.27]} color={p.pink} />
           )}
         </group>
       )}

@@ -1,4 +1,17 @@
+import type {
+  BoxHouseProgress,
+  ModuleId as BoxModuleId,
+} from "@/scene/boxhouse/boxHouseConfig";
+import type { IslandProgress, ModuleId } from "@/scene/island/islandConfig";
 export type Status = "todo" | "in_progress" | "done";
+export type BoxHouseConstruction = {
+  owners: Record<BoxModuleId, string>;
+  built: BoxHouseProgress;
+};
+export type IslandConstruction = {
+  owners: Record<ModuleId, string>;
+  built: IslandProgress;
+};
 export type SceneTemplate = "treehouse" | "dollhouse" | "pond";
 export type Accessory = "hat" | "ears" | "halo";
 export type Companion = {
@@ -37,6 +50,8 @@ export type Task = {
   comments: { id: string; text: string; author: string }[];
 };
 export type Project = {
+  boxHouseConstruction?: BoxHouseConstruction;
+  islandConstruction?: IslandConstruction;
   sceneTemplate?: SceneTemplate;
   id: string;
   name: string;
@@ -54,6 +69,7 @@ export type Activity = {
   createdAt: string;
 };
 export type Workspace = {
+  rewardedTaskIds?: string[];
   personalScenes?: Record<string, { stage: number; completionSerial: number }>;
   companions?: Record<string, Companion>;
   schemaRevision?: number;

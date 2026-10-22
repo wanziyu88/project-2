@@ -1,3 +1,4 @@
+import { boxHouseMembers } from "@/utils/boxHouseProgress";
 import { ArrowRight, CheckCircle, Flag, Sparkle } from "@phosphor-icons/react";
 import { Avatar } from "../Avatar";
 import type { Workspace, Project, Task } from "@/types";
@@ -13,18 +14,20 @@ export function RightPanel({
   tasks: Task[];
 }) {
   const ui = useAppStore();
+  const members = boxHouseMembers(project, data.members);
   const activities = data.activities.filter((a) => a.projectId === project.id);
   const days = daysUntil(project.deadline);
+  const hasDeadline = Number.isFinite(days);
   return (
     <aside className="right-panel">
       <section>
         <div className="rail-heading">
           <h2>一起建设的伙伴</h2>
-          <span>{data.members.length} 人</span>
+          <span>{members.length} 人</span>
         </div>
         <p className="rail-subtitle">每个人，都是这个世界的一部分</p>
         <div className="member-list">
-          {data.members.map((m) => {
+          {members.map((m) => {
             const active = tasks.find(
               (t) => t.assigneeId === m.id && t.status === "in_progress",
             );
@@ -87,17 +90,21 @@ export function RightPanel({
         <p>完成项目目标，留住共同建设的瞬间。</p>
         <div>
           <span>
-            {new Date(project.deadline + "T12:00:00").toLocaleDateString(
-              "zh-CN",
-              { month: "long", day: "numeric" },
-            )}
+            {hasDeadline
+              ? new Date(project.deadline + "T12:00:00").toLocaleDateString(
+                  "zh-CN",
+                  { month: "long", day: "numeric" },
+                )
+              : "待设置目标日期"}
           </span>
           <strong>
-            {days > 0
-              ? `还有 ${days} 天`
-              : days === 0
-                ? "今天截止"
-                : "已过截止日"}
+            {!hasDeadline
+              ? "日期待定"
+              : days > 0
+                ? `还有 ${days} 天`
+                : days === 0
+                  ? "今天截止"
+                  : "已过截止日"}
           </strong>
         </div>
         <button onClick={() => ui.setView("tasks")}>

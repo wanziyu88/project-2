@@ -8,7 +8,7 @@ import {
 import { useThree } from "@react-three/fiber";
 import { Mesh, Raycaster, Vector2 } from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
-import { ellipseDistance, terrainHeight } from "./habitat";
+import { ellipseDistance, terrainHeight, WATER_CONTACT_GAP } from "./habitat";
 import { WaterStrokeSampler, type WaterStroke } from "./waterDynamics";
 
 export type GestureMode = "idle" | "water" | "rotate" | "pinch";
@@ -90,7 +90,7 @@ export function IslandInteraction({
           const local = binding.mesh.worldToLocal(h.point.clone());
           if (
             ellipseDistance(local.x, local.z) <= 0 ||
-            terrainHeight(local.x, local.z) >= local.y - 0.008
+            terrainHeight(local.x, local.z) >= local.y - WATER_CONTACT_GAP
           )
             continue;
           return [local.x, local.z] as [number, number];

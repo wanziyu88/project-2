@@ -23,37 +23,37 @@ export function BaseDetails({
       <FloorCarpets round={stage >= 0.6 && furniture >= 0.3} />
       {stage >= 0.6 && (
         <>
-          <Plant at={[2.16, 0.24, 0.91]} scale={1.04} />
-          <Plant at={[-2.53, 0.24, -1.48]} scale={0.8} />
+          <Plant at={[2.12, 0.24, 0.75]} scale={1.04} />
+          <Plant at={[-0.72, 0.24, -1.35]} scale={0.8} />
           <Block
-            at={[1.12, 0.375, 1.15]}
+            at={[1.12, 0.375, 0.92]}
             size={[0.43, 0.27, 0.43]}
             color={p.pink}
           />
           <Block
-            at={[1.12, 0.513, 1.15]}
+            at={[1.12, 0.513, 0.92]}
             size={[0.39, 0.01, 0.39]}
             color="#d3a5b7"
             radius={0.005}
           />
           {furniture >= 0.6 && (
             <>
-              <Books at={[-0.12, 0.744, -0.58]} />
-              <Books at={[1.49, 0.55, -0.45]} upright />
-              <Books at={[1.88, 0.3, -0.45]} />
-              <mesh position={[0.62, 0.79, -0.36]} castShadow>
+              <Books at={[-0.24, 0.744, -0.58]} />
+              <Books at={[1.49, 0.55, -0.65]} upright />
+              <Books at={[1.88, 0.3, -0.65]} />
+              <mesh position={[0.5, 0.79, -0.36]} castShadow>
                 <cylinderGeometry args={[0.055, 0.045, 0.1, 12]} />
                 <meshStandardMaterial color={p.pink} />
               </mesh>
               <mesh
-                position={[0.682, 0.8, -0.36]}
+                position={[0.562, 0.8, -0.36]}
                 rotation={[0, Math.PI / 2, 0]}
               >
                 <torusGeometry args={[0.035, 0.009, 6, 12]} />
                 <meshStandardMaterial color={p.pink} />
               </mesh>
               <Block
-                at={[0.3, 0.748, -0.46]}
+                at={[0.18, 0.748, -0.46]}
                 size={[0.32, 0.007, 0.29]}
                 color={p.paper}
                 rotation={[0, -0.15, 0]}
@@ -64,7 +64,7 @@ export function BaseDetails({
         </>
       )}
       {stage === 1 && furniture >= 0.6 && (
-        <group position={[0.69, 0.74, -0.79]}>
+        <group position={[0.57, 0.74, -0.79]}>
           <mesh position={[0, 0.015, 0]}>
             <cylinderGeometry args={[0.085, 0.085, 0.025, 12]} />
             <meshStandardMaterial color={p.teal} />
@@ -95,7 +95,7 @@ export function LidDetails({
   const p = usePalette();
   if (stage < 0.3) return null;
   return (
-    <group name="boxhouse-lid-details">
+    <group name="boxhouse-lid-details" position={[0, 0, -0.4]}>
       {[
         [-1.94, 2.68],
         [1.91, 1.52],
@@ -128,21 +128,21 @@ export function LidDetails({
         <>
           <RepeatedBlocks
             items={Array.from({ length: 6 }, (_, i) => ({
-              at: [-0.12, 0.058, 3.59 - i * 0.105],
+              at: [-0.12, 0.058, 3.41 - i * 0.105],
               size: [2.43, 0.05, 0.08],
             }))}
             color={p.cream}
           />
           <Rod
-            a={[-1.4, 0.04, 3.05]}
-            b={[-1.4, 0.04, 3.77]}
+            a={[-1.4, 0.04, 2.87]}
+            b={[-1.4, 0.04, 3.59]}
             radius={0.008}
             color={p.wood}
           />
           {[0, 1, 2, 3].map((i) => (
             <Block
               key={i}
-              at={[-0.85 + i * 0.5, 0.14, 0.49]}
+              at={[-0.85 + i * 0.5, 0.14, 0.72]}
               size={[0.29, 0.02, 0.24]}
               color={[p.pink, p.mint, p.cream, p.paper][i]}
               rotation={[0, (i - 1) * 0.08, 0]}
@@ -178,16 +178,16 @@ export function LidDetails({
         <>
           <Cable
             points={[
-              [-2.55, 0.06, 3.88],
+              [-2.25, 0.06, 3.88],
               [-1.3, 0.02, 3.53],
               [0, 0.02, 3.78],
               [1.3, 0.02, 3.48],
-              [2.55, 0.06, 3.88],
+              [2.25, 0.06, 3.88],
             ]}
             color={p.wood}
           />
           {Array.from({ length: 10 }, (_, i) => {
-            const x = -2.35 + i * 0.52,
+            const x = -2.16 + i * 0.48,
               z = 3.68 + 0.12 * Math.cos(i * 1.5);
             return (
               <group key={i}>

@@ -44,13 +44,21 @@ export function ladderConflicts(openness: number) {
     .setPosition(0, 0.05, 0.75);
   const obstacles: Volume[] = [
     ...BASE_VOLUMES,
-    { name: "frontWall", center: [0, 0.65, 2.13], size: [5.5, 1, 0.14] },
-    { name: "floor", center: [0, 0.17, 0], size: [5.72, 0.06, 4.12] },
-    { name: "baseCarpet", center: [0, 0.22, 0], size: [5.6, 0.04, 4] },
+    {
+      name: "frontWall",
+      center: [0, 0.65, SIZE.depth / 2 - 0.07],
+      size: [SIZE.width - 0.5, 1, 0.14],
+    },
+    {
+      name: "floor",
+      center: [0, 0.17, 0],
+      size: [SIZE.width - 0.28, 0.06, SIZE.depth - 0.28],
+    },
+    { name: "baseCarpet", center: [0, 0.22, 0], size: [4.9, 0.04, 3.3] },
     {
       name: "roundCarpet",
-      center: [-1.62, 0.253, -0.12],
-      size: [2.24, 0.028, 2.24],
+      center: [-1.62, 0.253, -0.45],
+      size: [1.6, 0.028, 1.6],
     },
   ];
   const conflicts: string[] = [];

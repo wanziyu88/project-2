@@ -1,5 +1,6 @@
 import type { Task, SceneTemplate } from "@/types";
 import { sceneConfig } from "@/scene/sceneConfig";
+import { validCompletion } from "./islandProgress";
 export const stages = [
   "发现一片空地",
   "准备建设木材",
@@ -14,9 +15,11 @@ export function progressOf(
   tasks: Task[],
   template: SceneTemplate = "treehouse",
 ) {
+  const seen = new Set<string>();
+  tasks = tasks.filter((t) => !seen.has(t.id) && !!seen.add(t.id));
   const total = tasks.reduce((n, t) => n + t.weight, 0);
   const completed = tasks
-    .filter((t) => t.status === "done" && t.deliverables.length > 0)
+    .filter(validCompletion)
     .reduce((n, t) => n + t.weight, 0);
   const ratio = total ? completed / total : 0;
   return {

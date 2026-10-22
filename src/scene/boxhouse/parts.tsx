@@ -18,7 +18,7 @@ import {
   Shape,
   Vector3,
 } from "three";
-import { PALETTE, type Palette, type Vec3 } from "./boxHouseConfig";
+import { SIZE, PALETTE, type Palette, type Vec3 } from "./boxHouseConfig";
 export const PaletteContext = createContext<Palette>(PALETTE);
 export const usePalette = () => useContext(PaletteContext);
 export function Block({
@@ -137,8 +137,8 @@ export function ShellRing({
   y,
   height,
   color,
-  width = 6,
-  depth = 4.4,
+  width = SIZE.width,
+  depth = SIZE.depth,
   wall = 0.14,
 }: {
   y: number;

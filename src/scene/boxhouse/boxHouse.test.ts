@@ -8,6 +8,7 @@ import {
   BASE_VOLUMES,
   LID_VOLUMES,
   SIZE,
+  GIRL_VOLUME,
 } from "./boxHouseConfig";
 import { closureConflicts, ladderConflicts } from "./closure";
 describe("box house construction", () => {
@@ -56,13 +57,19 @@ describe("hinged box clearances", () => {
   });
   it("preserves at least a tenth unit of vertical clearance when closed", () => {
     const top = Math.max(
-      ...BASE_VOLUMES.map((v) => v.center[1] + v.size[1] / 2),
+      ...BASE_VOLUMES.filter((v) => v.name !== "girl").map(
+        (v) => v.center[1] + v.size[1] / 2,
+      ),
     );
     const bottom = Math.min(
       ...LID_VOLUMES.map((v) => SIZE.hingeY + v.center[1] - v.size[1] / 2),
     );
     expect(top).toBeLessThanOrEqual(0.88);
     expect(bottom - top).toBeGreaterThanOrEqual(0.1);
+    // The seated resident is in the aperture, not underneath either side shelf.
+    expect(GIRL_VOLUME.center[1] + GIRL_VOLUME.size[1] / 2).toBeLessThan(
+      SIZE.hingeY - 0.05,
+    );
   });
   it("folds and retracts the ladder before the lid starts closing", () => {
     expect(rigPose(0).angle).toBe(0);

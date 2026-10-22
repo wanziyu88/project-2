@@ -539,6 +539,55 @@ body {
   font-size: 16px;
   margin: 20px 0 14px;
 }
+.island-module-list {
+  display: grid;
+  gap: 12px;
+  margin: 20px 0;
+}
+.island-module-card {
+  padding: 16px;
+  border: 1px solid #d9e9e3;
+  border-radius: 15px;
+  background: #f5fbf8;
+}
+.island-module-card header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+.island-module-card h3 {
+  margin: 0;
+  font-size: 14px;
+}
+.island-module-card header span,
+.island-module-caption {
+  color: var(--muted);
+  font-size: 12px;
+}
+.island-module-caption {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 12px;
+}
+.island-module-caption b {
+  color: #007d72;
+  font-weight: 500;
+}
+.island-module-card p {
+  margin: 8px 0;
+  font-size: 13px;
+}
+.island-module-card small {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.7;
+}
+.island-module-card .island-history-note {
+  margin-top: 8px;
+}
 .progress-summary {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -1080,4 +1129,31 @@ body {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+.boxhouse-toggle {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  top: calc(50% + 190px);
+  transform: translateX(-50%);
+  padding: 9px 20px;
+  border: 1px solid #cbe3de;
+  border-radius: 24px;
+  background: #ffffffde;
+  color: var(--world-accent, #00796f);
+  box-shadow: 0 4px 18px #395e5810;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.boxhouse-toggle:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+@media (max-height: 600px) {
+  .boxhouse-toggle {
+    top: auto;
+    bottom: 64px;
+  }
 }

@@ -1,15 +1,19 @@
+import { BoxHouseProgress } from "./BoxHouseProgress";
 import { Check, LockSimple } from "@phosphor-icons/react";
 import { toast } from "sonner";
-import type { Project, Task } from "@/types";
+import type { Project, Task, Member } from "@/types";
+import { IslandProgress } from "./IslandProgress";
 import { sceneConfig } from "@/scene/sceneConfig";
 import { progressOf } from "@/utils/progress";
 import { workspaceService } from "@/services/workspaceService";
 export function WorldProgress({
   project,
   tasks,
+  members,
 }: {
   project: Project;
   tasks: Task[];
+  members: Member[];
 }) {
   const config = sceneConfig[project.sceneTemplate || "treehouse"],
     progress = progressOf(tasks, project.sceneTemplate),
@@ -18,6 +22,12 @@ export function WorldProgress({
     (t) =>
       t.assigneeId === "lin" && t.status === "done" && t.deliverables.length,
   );
+  if (project.sceneTemplate === "dollhouse")
+    return (
+      <BoxHouseProgress project={project} tasks={tasks} members={members} />
+    );
+  if (project.sceneTemplate === "pond")
+    return <IslandProgress project={project} tasks={tasks} members={members} />;
   return (
     <div className="world-progress">
       <div className="progress-summary">

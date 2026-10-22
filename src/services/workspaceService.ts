@@ -1,3 +1,13 @@
+import {
+  advanceBoxHouse,
+  migrateBoxHouse,
+  boxHouseMembers,
+  hasValidBoxHouseConstruction,
+} from "@/utils/boxHouseProgress";
+import {
+  MODULES as BOX_MODULES,
+  NODES as BOX_NODES,
+} from "@/scene/boxhouse/boxHouseConfig";
 import { useSyncExternalStore } from "react";
 import type {
   Workspace,
@@ -12,6 +22,14 @@ import { progressOf } from "@/utils/progress";
 import { sceneConfig } from "@/scene/sceneConfig";
 import { companionOf } from "@/utils/companion";
 import { personalProgress } from "@/utils/personalProgress";
+import {
+  advanceIsland,
+  createIslandConstruction,
+  FIFTH_MEMBER,
+  validCompletion,
+  hasValidIslandConstruction,
+} from "@/utils/islandProgress";
+import { MODULES, NODES } from "@/scene/island/islandConfig";
 const KEY = "gridtogether-demo-v1";
 const listeners = new Set<() => void>();
 let loadWarning = "";
@@ -40,13 +58,56 @@ function load(): Workspace {
             value.tasks.filter((t: Task) => t.projectId === project.id),
           ).stage;
         }
-        const migration = !value.personalScenes || value.schemaRevision < 3;
-        if (migration) {
+        const cityMigration = !value.personalScenes || value.schemaRevision < 3;
+        const migration =
+          cityMigration ||
+          !value.rewardedTaskIds ||
+          value.schemaRevision < 5 ||
+          value.projects.some(
+            (p: Project) =>
+              p.sceneTemplate === "dollhouse" &&
+              (!hasValidBoxHouseConstruction(p, value.members) ||
+                value.tasks.some(
+                  (t: Task) =>
+                    t.projectId === p.id &&
+                    !boxHouseMembers(p, value.members).some(
+                      (m) => m.id === t.assigneeId,
+                    ),
+                )),
+          ) ||
+          new Set(value.members.map((m: { id: string }) => m.id)).size < 5 ||
+          value.projects.some(
+            (p: Project) =>
+              p.sceneTemplate === "pond" &&
+              !hasValidIslandConstruction(p, value.members),
+          );
+        if (cityMigration) {
           try {
             localStorage.setItem("gridtogether-before-personal-city", raw);
           } catch {
             loadWarning =
               "旧数据已载入，但无法另存迁移备份。请先导出本地数据。";
+          }
+        }
+        if (migration) {
+          try {
+            if (!localStorage.getItem("gridtogether-before-yefeng-isle"))
+              localStorage.setItem("gridtogether-before-yefeng-isle", raw);
+          } catch {
+            loadWarning =
+              "旧数据已载入，但无法另存椰风屿升级备份。请先导出本地数据。";
+          }
+        }
+        if (
+          migration &&
+          value.projects.some((p: Project) => p.sceneTemplate === "dollhouse")
+        ) {
+          try {
+            if (!localStorage.getItem("gridtogether-before-fangcun"))
+              localStorage.setItem("gridtogether-before-fangcun", raw);
+          } catch {
+            loadWarning =
+              "原数据已载入，但无法保存方寸之间升级备份，请导出本地数据。";
           }
         }
         const normalized = normalize(value);
@@ -55,7 +116,7 @@ function load(): Workspace {
             localStorage.setItem(KEY, JSON.stringify(normalized));
           } catch {
             loadWarning =
-              "原有数据已载入，个人城市暂未保存。请释放浏览器空间后重试。";
+              "原有数据已载入，本次升级暂未保存。请释放浏览器空间后重试。";
           }
         }
         return normalized;
@@ -68,6 +129,14 @@ function load(): Workspace {
   return normalize(createSeed());
 }
 function normalize(value: Workspace) {
+  if (new Set(value.members.map((m) => m.id)).size < 5) {
+    const candidates = [FIFTH_MEMBER, ...createSeed().members];
+    for (const member of candidates) {
+      if (new Set(value.members.map((m) => m.id)).size >= 5) break;
+      if (!value.members.some((m) => m.id === member.id))
+        value.members.push(structuredClone(member));
+    }
+  }
   for (const project of value.projects) project.sceneTemplate ??= "treehouse";
   value.companions ??= {};
   value.personalScenes ??= {};
@@ -78,7 +147,37 @@ function normalize(value: Workspace) {
       completionSerial: 0,
     };
   }
-  value.schemaRevision = 3;
+  value.rewardedTaskIds ??= [
+    ...new Set([
+      ...value.tasks.filter(validCompletion).map((t) => t.id),
+      ...Object.values(value.companions).flatMap((p) => p.completedTaskIds),
+    ]),
+  ];
+  for (const project of value.projects) {
+    if (project.sceneTemplate !== "pond") continue;
+    const saved = project.islandConstruction;
+    const validOwners = hasValidIslandConstruction(project, value.members);
+    if (saved && !validOwners)
+      loadWarning =
+        "椰风屿的建设归属存在缺失或重复，已保留有效归属并补齐，请在场景与进度中核对。";
+    project.islandConstruction = createIslandConstruction(
+      project,
+      value.tasks,
+      value.members,
+    );
+    if (project.name === "池塘生态 · 体验项目")
+      project.name = "椰风屿 · 体验项目";
+  }
+  if (
+    (value.schemaRevision || 0) < 4 &&
+    value.projects.some((p) => p.sceneTemplate === "pond") &&
+    !loadWarning
+  )
+    loadWarning = "场景已升级为椰风屿，按成员现有成果生成建设状态。";
+  for (const project of value.projects)
+    if (project.sceneTemplate === "dollhouse")
+      migrateBoxHouse(project, value.tasks, value.members);
+  value.schemaRevision = 5;
   return value;
 }
 let data = load();
@@ -105,6 +204,75 @@ function activity(
     createdAt: new Date().toISOString(),
   });
 }
+function finishTask(next: Workspace, task: Task) {
+  const project = next.projects.find((p) => p.id === task.projectId)!;
+  if (!validCompletion(task)) throw Error("请先提交有效成果，再完成任务。");
+  if (next.rewardedTaskIds!.includes(task.id)) {
+    activity(
+      next,
+      task.projectId,
+      task.assigneeId,
+      `确认完成了「${task.title}」`,
+    );
+    return;
+  }
+  next.rewardedTaskIds!.push(task.id);
+  activity(
+    next,
+    task.projectId,
+    task.assigneeId,
+    `提交成果并完成了「${task.title}」`,
+  );
+  const before = project.sceneStage;
+  const after = progressOf(
+    next.tasks.filter((t) => t.projectId === project.id),
+    project.sceneTemplate,
+  );
+  project.sceneStage = Math.max(before, after.stage);
+  const pet = next.companions![task.assigneeId];
+  if (pet && !pet.completedTaskIds.includes(task.id))
+    pet.completedTaskIds.push(task.id);
+  const city = next.personalScenes![task.assigneeId];
+  if (city) {
+    city.stage = Math.max(
+      city.stage,
+      personalProgress(next, task.assigneeId).stage,
+    );
+    city.completionSerial += 1;
+  }
+  if (project.sceneTemplate === "pond") {
+    for (const id of advanceIsland(project, next.tasks, task.assigneeId)) {
+      const module = MODULES.find((m) => m.id === id)!;
+      const index = NODES.indexOf(project.islandConstruction!.built[id]);
+      activity(
+        next,
+        project.id,
+        task.assigneeId,
+        `一起解锁了：${module.name} · ${module.stages[index]}`,
+      );
+    }
+  } else if (project.sceneTemplate === "dollhouse") {
+    for (const id of advanceBoxHouse(project, next.tasks, task.assigneeId)) {
+      const module = BOX_MODULES.find((m) => m.id === id)!;
+      const index = BOX_NODES.indexOf(
+        project.boxHouseConstruction!.built[id] as (typeof BOX_NODES)[number],
+      );
+      activity(
+        next,
+        project.id,
+        task.assigneeId,
+        `一起解锁了：${module.name} · ${module.stages[index]}`,
+      );
+    }
+  } else if (after.stage > before) {
+    activity(
+      next,
+      project.id,
+      task.assigneeId,
+      `一起解锁了：${sceneConfig[project.sceneTemplate || "treehouse"].stages[after.stage]}`,
+    );
+  }
+}
 export function useWorkspace() {
   return useSyncExternalStore(
     (fn) => {
@@ -121,9 +289,20 @@ export const workspaceService = {
     const next = structuredClone(data);
     if (!next.projects.some((p) => p.id === task.projectId))
       throw Error("请选择任务所属项目。");
+    if (!next.members.some((m) => m.id === task.assigneeId))
+      throw Error("请选择有效的负责人。");
+    const project = next.projects.find((p) => p.id === task.projectId)!;
+    if (
+      !boxHouseMembers(project, next.members).some(
+        (m) => m.id === task.assigneeId,
+      )
+    )
+      throw Error("请选择方寸之间的三位建设伙伴之一。");
     const idx = next.tasks.findIndex((t) => t.id === task.id);
     if (task.status === "done" && !task.deliverables.length)
       throw Error("请先提交成果，再完成任务。");
+    const newlyDone =
+      task.status === "done" && (idx < 0 || next.tasks[idx].status !== "done");
     if (idx < 0) {
       next.tasks.push(task);
       activity(
@@ -133,6 +312,7 @@ export const workspaceService = {
         `创建了「${task.title}」`,
       );
     } else next.tasks[idx] = task;
+    if (newlyDone) finishTask(next, task);
     commit(next);
   },
   setStatus(id: string, status: Task["status"]) {
@@ -140,13 +320,16 @@ export const workspaceService = {
     const t = next.tasks.find((t) => t.id === id)!;
     if (status === "done" && !t.deliverables.length)
       throw Error("完成任务需要先提交成果。");
+    const newlyDone = status === "done" && t.status !== "done";
     t.status = status;
-    activity(
-      next,
-      t.projectId,
-      t.assigneeId,
-      `${status === "in_progress" ? "开始了" : "更新了"}「${t.title}」`,
-    );
+    if (newlyDone) finishTask(next, t);
+    else
+      activity(
+        next,
+        t.projectId,
+        t.assigneeId,
+        `${status === "in_progress" ? "开始了" : "更新了"}「${t.title}」`,
+      );
     commit(next);
   },
   completeTask(id: string, deliverable: Deliverable) {
@@ -159,34 +342,9 @@ export const workspaceService = {
       !/^https?:\/\//i.test(deliverable.content)
     )
       throw Error("成果链接必须以 http 或 https 开头。");
-    const project = next.projects.find((p) => p.id === t.projectId)!;
-    const before = project.sceneStage;
     t.deliverables.push(deliverable);
     t.status = "done";
-    activity(next, t.projectId, t.assigneeId, `提交成果并完成了「${t.title}」`);
-    const after = progressOf(
-      next.tasks.filter((x) => x.projectId === t.projectId),
-      project.sceneTemplate,
-    );
-    const pet = next.companions![t.assigneeId];
-    if (pet && !pet.completedTaskIds.includes(t.id))
-      pet.completedTaskIds.push(t.id);
-    project.sceneStage = Math.max(before, after.stage);
-    const city = next.personalScenes![t.assigneeId];
-    if (city) {
-      city.stage = Math.max(
-        city.stage,
-        personalProgress(next, t.assigneeId).stage,
-      );
-      city.completionSerial += 1;
-    }
-    if (after.stage > before)
-      activity(
-        next,
-        t.projectId,
-        t.assigneeId,
-        `一起解锁了：${sceneConfig[project.sceneTemplate || "treehouse"].stages[after.stage]}`,
-      );
+    finishTask(next, t);
     commit(next);
   },
   deleteTask(id: string) {
@@ -205,10 +363,19 @@ export const workspaceService = {
   },
   createProject(project: Project) {
     const next = structuredClone(data);
-    next.projects.push({
+    const created: Project = {
       ...project,
       sceneTemplate: project.sceneTemplate || "treehouse",
-    });
+    };
+    if (created.sceneTemplate === "pond")
+      created.islandConstruction = createIslandConstruction(
+        created,
+        [],
+        next.members,
+      );
+    if (created.sceneTemplate === "dollhouse")
+      migrateBoxHouse(created, [], next.members);
+    next.projects.push(created);
     activity(next, project.id, "lin", `开启了新项目「${project.name}」`);
     commit(next);
   },
@@ -223,14 +390,26 @@ export const workspaceService = {
       projectId: id,
       deliverables: t.deliverables.map((d) => ({ ...d, id: `${id}-${d.id}` })),
     }));
-    next.projects.push({
+    const created: Project = {
       ...seed.projects[0],
       id,
       name: `${sceneConfig[template].name} · 体验项目`,
       sceneTemplate: template,
       sceneStage: progressOf(sampleTasks, template).stage,
-    });
+    };
+    if (template === "pond")
+      created.islandConstruction = createIslandConstruction(
+        created,
+        sampleTasks,
+        next.members,
+      );
+    if (template === "dollhouse")
+      migrateBoxHouse(created, sampleTasks, next.members);
+    next.projects.push(created);
     next.tasks.push(...sampleTasks);
+    next.rewardedTaskIds!.push(
+      ...sampleTasks.filter(validCompletion).map((t) => t.id),
+    );
     activity(next, id, "lin", `开启了${sceneConfig[template].name}体验项目`);
     commit(next);
     return id;

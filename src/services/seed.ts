@@ -1,4 +1,5 @@
 import type { Workspace, Task } from "@/types";
+import { FIFTH_MEMBER } from "@/utils/islandProgress";
 const date = (offset: number) => {
   const d = new Date();
   d.setDate(d.getDate() + offset);
@@ -44,6 +45,27 @@ export function createSeed(): Workspace {
         : [],
     comments: [],
   }));
+  tasks.push({
+    id: "task-he",
+    projectId: "sprout",
+    title: "整理项目内容与展示文案",
+    description: "整理团队成果，为最终展示准备清晰的内容说明。",
+    assigneeId: "he",
+    status: "done",
+    weight: 2,
+    priority: "medium",
+    deadline: date(2),
+    comments: [],
+    deliverables: [
+      {
+        id: "seed-he",
+        name: "内容整理记录",
+        type: "text",
+        content: "已整理项目展示结构与阶段文案。",
+        createdAt: new Date().toISOString(),
+      },
+    ],
+  });
   return {
     version: 1,
     projects: [
@@ -87,6 +109,7 @@ export function createSeed(): Workspace {
         color: "#c5a0bf",
         initial: "然",
       },
+      FIFTH_MEMBER,
     ],
     activities: [
       {

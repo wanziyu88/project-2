@@ -5,8 +5,14 @@ import { PerspectiveCamera } from "three";
 import { preservedFov } from "./cameraScale";
 import type { Workspace, Project, Task } from "@/types";
 import { TreehouseScene } from "./TreehouseScene";
-import { DollhouseScene } from "./DollhouseScene";
-import { PondScene } from "./PondScene";
+import { BoxHouseScene } from "./boxhouse/BoxHouseScene";
+import { builtBoxHouseProgress } from "@/utils/boxHouseProgress";
+import { resolveProgress as resolveBoxHouse } from "./boxhouse/boxHouseConfig";
+import { IslandScene } from "./island/IslandScene";
+import { IslandInteraction } from "./island/IslandInteraction";
+import { IslandLighting } from "./island/IslandLighting";
+import { builtIslandProgress } from "@/utils/islandProgress";
+import { useSceneMotion } from "./useSceneMotion";
 import { SceneResidents } from "./SceneResidents";
 import { sceneConfig } from "./sceneConfig";
 import { CityScene } from "./CityScene";
@@ -58,6 +64,8 @@ export default function WorldCanvas({
     ? data.personalScenes?.[CURRENT_USER_ID]?.stage || 0
     : project?.sceneStage || 0;
   const [stage, setStage] = useState(savedStage);
+  const [boxOpen, setBoxOpen] = useState(true);
+  const [boxBusy, setBoxBusy] = useState(false);
   const [building, setBuilding] = useState(false);
   const [working, setWorking] = useState(false);
   const [celebrating, setCelebrating] = useState<string | null>(null);
@@ -107,16 +115,26 @@ export default function WorldCanvas({
     previousActivity.current = a?.id;
   }, [data.activities[0]?.id, project?.id, personal]);
   const template = project?.sceneTemplate || "treehouse";
+  const island = !personal && template === "pond";
+  const boxHouse = !personal && template === "dollhouse";
+  const boxProgress = builtBoxHouseProgress(project);
+  const islandProgress = builtIslandProgress(project);
+  const animate = useSceneMotion();
   return (
     <div
       className="world-canvas"
       data-template={personal ? "city" : template}
       data-stage={stage}
+      data-boxhouse-progress={
+        boxHouse ? JSON.stringify(boxProgress) : undefined
+      }
+      data-island-progress={island ? JSON.stringify(islandProgress) : undefined}
     >
       <Boundary>
         <Canvas
           key={reset}
           shadows
+          frameloop={boxHouse ? "demand" : animate ? "always" : "demand"}
           camera={{ position: [7.5, 5.5, 8.5], fov: 35 }}
           dpr={[1, 1.5]}
           gl={{ antialias: true, alpha: true }}
@@ -127,18 +145,24 @@ export default function WorldCanvas({
           }
         >
           <FixedVisualSize />
-          <ambientLight intensity={1.8} />
-          <directionalLight
-            position={[3, 8, 5]}
-            intensity={2.6}
-            castShadow
-            shadow-mapSize={[1024, 1024]}
-          />
-          <directionalLight
-            position={[-5, 4, -2]}
-            intensity={0.8}
-            color="#cfefe9"
-          />
+          {island ? (
+            <IslandLighting />
+          ) : (
+            <>
+              <ambientLight intensity={1.8} />
+              <directionalLight
+                position={[3, 8, 5]}
+                intensity={2.6}
+                castShadow
+                shadow-mapSize={[1024, 1024]}
+              />
+              <directionalLight
+                position={[-5, 4, -2]}
+                intensity={0.8}
+                color="#cfefe9"
+              />
+            </>
+          )}
           {personal ? (
             <CityScene stage={stage} />
           ) : template === "treehouse" ? (
@@ -149,28 +173,44 @@ export default function WorldCanvas({
               tasks={[]}
             />
           ) : template === "dollhouse" ? (
-            <DollhouseScene stage={stage} colors={project?.colors || {}} />
+            <group position={[0, -0.85, 0]}>
+              <BoxHouseScene
+                progress={boxProgress}
+                open={boxOpen}
+                onOpenChange={setBoxOpen}
+                motionEnabled={animate}
+                onTransitionStateChange={(state) =>
+                  setBoxBusy(state === "opening" || state === "closing")
+                }
+              />
+            </group>
           ) : (
-            <PondScene stage={stage} colors={project?.colors || {}} />
+            <IslandInteraction enabled={animate && islandProgress.water >= 0.3}>
+              <IslandScene progress={islandProgress} animate={animate} />
+            </IslandInteraction>
           )}
           <SceneResidents
             data={data}
             tasks={tasks}
             onSelect={onSelect}
             personal={personal}
-            building={building || working}
+            building={!island && !boxHouse && (building || working)}
             celebrating={celebrating}
+            project={island || boxHouse ? project : undefined}
+            animate={animate}
           />
-          <ContactShadows
-            position={[0, -0.91, 0]}
-            opacity={0.25}
-            scale={12}
-            blur={2.8}
-            far={5}
-          />
+          {!island && (
+            <ContactShadows
+              position={[0, -0.91, 0]}
+              opacity={0.25}
+              scale={12}
+              blur={2.8}
+              far={5}
+            />
+          )}
           <OrbitControls
             makeDefault
-            target={[0, 0.85, 0]}
+            target={[0, island ? 0.6 : 0.85, 0]}
             enablePan={false}
             minDistance={7}
             maxDistance={17}
@@ -179,7 +219,17 @@ export default function WorldCanvas({
           />
         </Canvas>
       </Boundary>
-      {(building || working) && (
+      {boxHouse && resolveBoxHouse(boxProgress).canToggle && (
+        <button
+          className="boxhouse-toggle"
+          disabled={boxBusy}
+          onClick={() => setBoxOpen((value) => !value)}
+          aria-label={boxOpen ? "合上方寸之间" : "打开方寸之间"}
+        >
+          {boxBusy ? "正在开合…" : boxOpen ? "合上箱屋" : "打开箱屋"}
+        </button>
+      )}
+      {!island && !boxHouse && (building || working) && (
         <div className="build-notice" role="status">
           {personal ? "城市建设中" : "一起建设中"} ·{" "}
           {personal ? cityStages[stage] : sceneConfig[template].stages[stage]}

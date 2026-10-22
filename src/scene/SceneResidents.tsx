@@ -1,8 +1,10 @@
+import { boxHouseMembers } from "@/utils/boxHouseProgress";
 import { useEffect, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Html } from "@react-three/drei";
 import type { Group } from "three";
-import type { Companion, Member, Workspace, Task } from "@/types";
+import type { Companion, Member, Workspace, Task, Project } from "@/types";
+import { islandResidentPosition } from "./island/residentPositions";
 import { useCompanionUI } from "@/store/useCompanionUI";
 import { CompanionBody } from "./CompanionBody";
 import { companionOf } from "@/utils/companion";
@@ -17,6 +19,8 @@ function Resident({
   building,
   celebrating,
   engineer = false,
+  grounded = false,
+  animate = true,
 }: {
   member: Member;
   pet: Companion;
@@ -27,13 +31,16 @@ function Resident({
   building: boolean;
   celebrating: boolean;
   engineer?: boolean;
+  grounded?: boolean;
+  animate?: boolean;
 }) {
   const ref = useRef<Group>(null),
     start = useRef(0);
   const [hover, setHover] = useState(false);
   const [reacting, setReacting] = useState(false);
   const action = useCompanionUI();
-  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const reduced =
+    !animate || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   useEffect(() => {
     if (member.id !== "lin" || !action.serial) return;
     start.current = performance.now();
@@ -53,7 +60,9 @@ function Resident({
         ? 0
         : reacting || celebrating
           ? Math.abs(Math.sin(t * 7)) * 0.18
-          : Math.sin(t * 1.7 + position[0]) * 0.05);
+          : grounded
+            ? Math.abs(Math.sin(t * 1.7 + position[0])) * 0.025
+            : Math.sin(t * 1.7 + position[0]) * 0.05);
     ref.current.rotation.z = reduced
       ? 0
       : reacting && action.action === "pet"
@@ -80,6 +89,8 @@ function Resident({
     <group
       ref={ref}
       position={position}
+      scale={grounded ? 0.75 : 1}
+      name={`resident-${member.id}`}
       onPointerOver={(e) => {
         e.stopPropagation();
         setHover(true);
@@ -142,6 +153,8 @@ export function SceneResidents({
   building,
   celebrating,
   personal = false,
+  project,
+  animate = true,
 }: {
   data: Workspace;
   tasks: Task[];
@@ -149,10 +162,12 @@ export function SceneResidents({
   building: boolean;
   celebrating: string | null;
   personal?: boolean;
+  project?: Project;
+  animate?: boolean;
 }) {
   return (
     <>
-      {data.members
+      {boxHouseMembers(project, data.members)
         .filter((m) => !personal || m.id === CURRENT_USER_ID)
         .map((m, i) => {
           const recent = tasks
@@ -165,14 +180,24 @@ export function SceneResidents({
               member={m}
               pet={companionOf(data, m)}
               engineer={personal}
+              grounded={!!project}
+              animate={animate}
               position={
                 personal
                   ? [0.1, -0.02, 1.55]
-                  : [
-                      [-1.2, 2.4, 0.9, -2.5][i % 4],
-                      -0.02,
-                      [1.7, 0.4, 1.8, -0.4][i % 4],
-                    ]
+                  : project?.sceneTemplate === "dollhouse"
+                    ? ([
+                        [-3.05, -0.02, 1.25],
+                        [0.2, -0.02, 2.55],
+                        [3.05, -0.02, 0.65],
+                      ][i] as [number, number, number])
+                    : project
+                      ? islandResidentPosition(project, m.id, i)
+                      : [
+                          [-1.2, 2.4, 0.9, -2.5, 2.2][i % 5],
+                          -0.02,
+                          [1.7, 0.4, 1.8, -0.4, -1.3][i % 5],
+                        ]
               }
               task={
                 tasks.find(
