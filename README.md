@@ -1,5 +1,15 @@
 # GridTogether
 
+## 木屋独立场景分支
+
+本分支 `codex/cabin-forest-20261024` 保存当前秋日木屋组件：高架树屋、弯曲木梯、自然缓坡、树木拖动回弹，以及松鼠与鸟的循环活动。木屋仍是独立预览组件，原主网页保留。启动与验收说明见 [木屋预览指南](CABIN_PREVIEW.md)。
+
+安装依赖后，双击 `启动木屋预览.bat`，或运行 `npx vite --config vite.cabin.config.ts`，打开 <http://127.0.0.1:5178/cabin-preview.html>。
+
+![秋日木屋预览](output/cabin-preview/revision-1023/overview.png)
+
+## 原主网页
+
 GridTogether 是面向 5 人创意项目小队的协作网页。任务完成并提交成果后，团队项目的微缩 3D 场景会继续建设；个人主页则把自己在不同项目中的贡献汇成一座城市。当前仓库提供可体验的本地演示，真实登录与多人同步仍在规划中。
 
 ## 快速体验
