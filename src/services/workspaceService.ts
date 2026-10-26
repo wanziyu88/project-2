@@ -37,6 +37,11 @@ import {
 } from "@/utils/cabinProgress";
 import { projectMembers } from "@/utils/projectMembers";
 import { CABIN_COPY, CABIN_NODES } from "@/scene/cabin/cabinState";
+import {
+  ensureScenePresets,
+  hasAllScenePresets,
+  WORKSPACE_REVISION,
+} from "./scenePresets";
 const KEY = "gridtogether-demo-v1";
 const listeners = new Set<() => void>();
 let loadWarning = "";
@@ -69,7 +74,8 @@ function load(): Workspace {
         const migration =
           cityMigration ||
           !value.rewardedTaskIds ||
-          value.schemaRevision < 6 ||
+          value.schemaRevision < WORKSPACE_REVISION ||
+          !hasAllScenePresets(value) ||
           value.projects.some(
             (p: Project) =>
               (p.sceneTemplate || "treehouse") === "treehouse" &&
@@ -143,6 +149,15 @@ function load(): Workspace {
               "原数据已载入，但无法保存枫眠谷升级备份，请导出本地数据。";
           }
         }
+        if (!hasAllScenePresets(value)) {
+          try {
+            if (!localStorage.getItem("gridtogether-before-scene-presets"))
+              localStorage.setItem("gridtogether-before-scene-presets", raw);
+          } catch {
+            loadWarning =
+              "原数据已载入，但无法保存体验项目补齐前的备份，请导出本地数据。";
+          }
+        }
         const normalized = normalize(value);
         if (migration) {
           try {
@@ -159,7 +174,16 @@ function load(): Workspace {
   } catch {
     loadWarning = "上次的本地数据无法读取，已载入示例。新的操作会重新保存。";
   }
-  return normalize(createSeed());
+  const initial = normalize(createSeed());
+  if (!loadWarning) {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(initial));
+    } catch {
+      loadWarning =
+        "三个体验项目已载入，但浏览器暂时无法保存，新操作前请检查存储空间。";
+    }
+  }
+  return initial;
 }
 function normalize(value: Workspace) {
   if (new Set(value.members.map((m) => m.id)).size < 5) {
@@ -213,7 +237,8 @@ function normalize(value: Workspace) {
   for (const project of value.projects)
     if (project.sceneTemplate === "treehouse")
       migrateCabin(project, value.tasks, value.members);
-  value.schemaRevision = 6;
+  ensureScenePresets(value);
+  value.schemaRevision = WORKSPACE_REVISION;
   return value;
 }
 let data = load();

@@ -39,7 +39,7 @@ describe("枫眠谷四人建设接入", () => {
     const data = s.getSnapshot(),
       p = data.projects[0];
     expect(p.name).toBe("枫眠谷 · 体验项目");
-    expect(data.schemaRevision).toBe(6);
+    expect(data.schemaRevision).toBe(7);
     expect(projectMembers(p, data.members).map((m) => m.id)).toEqual([
       "lin",
       "yu",
@@ -47,9 +47,11 @@ describe("枫眠谷四人建设接入", () => {
       "an",
     ]);
     expect(data.members).toHaveLength(5);
-    expect(data.tasks.map((t) => ({ ...t, assigneeId: "" }))).toEqual(
-      old.tasks.map((t) => ({ ...t, assigneeId: "" })),
-    );
+    expect(
+      data.tasks
+        .filter((t) => old.tasks.some((original) => original.id === t.id))
+        .map((t) => ({ ...t, assigneeId: "" })),
+    ).toEqual(old.tasks.map((t) => ({ ...t, assigneeId: "" })));
     expect(data.tasks.find((t) => t.id === "task-he")?.assigneeId).toBe("an");
     expect(data.activities).toEqual(old.activities);
     expect(p.cabinConstruction?.built.forest).toBe(0); // Legacy overall stage must not invent four equal module states.
@@ -128,10 +130,16 @@ describe("枫眠谷四人建设接入", () => {
       s.getSnapshot().projects.filter((p) => [islandId, boxId].includes(p.id)),
     ).toEqual(otherProjects);
     expect(
-      projectMembers(otherProjects[0], s.getSnapshot().members),
+      projectMembers(
+        otherProjects.find((p) => p.id === islandId),
+        s.getSnapshot().members,
+      ),
     ).toHaveLength(5);
     expect(
-      projectMembers(otherProjects[1], s.getSnapshot().members),
+      projectMembers(
+        otherProjects.find((p) => p.id === boxId),
+        s.getSnapshot().members,
+      ),
     ).toHaveLength(3);
     expect(
       JSON.parse(map.get(key)!).projects.find((p: Project) => p.id === "cabin")

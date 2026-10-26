@@ -38,11 +38,15 @@ describe("方寸之间三人项目接入", () => {
       "yu",
       "chen",
     ]);
-    expect(data.tasks.map((t) => ({ ...t, assigneeId: "" }))).toEqual(
-      old.tasks.map((t) => ({ ...t, assigneeId: "" })),
-    );
     expect(
-      data.tasks.filter((t) => ["an", "he"].includes(t.assigneeId)),
+      data.tasks
+        .filter((t) => old.tasks.some((original) => original.id === t.id))
+        .map((t) => ({ ...t, assigneeId: "" })),
+    ).toEqual(old.tasks.map((t) => ({ ...t, assigneeId: "" })));
+    expect(
+      data.tasks.filter(
+        (t) => t.projectId === p.id && ["an", "he"].includes(t.assigneeId),
+      ),
     ).toHaveLength(0);
     expect(data.activities).toEqual(old.activities);
     expect(map.get("gridtogether-before-fangcun")).toBe(raw);

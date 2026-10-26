@@ -42,7 +42,11 @@ describe("island integration and stored progress", () => {
     const { workspaceService: s } = await import("./workspaceService");
     const saved = s.getSnapshot();
     expect(saved.projects[0].name).toBe("保留我的项目");
-    expect(saved.tasks).toEqual(old.tasks);
+    expect(
+      saved.tasks.filter((t) =>
+        old.tasks.some((original) => original.id === t.id),
+      ),
+    ).toEqual(old.tasks);
     expect(
       new Set(Object.values(saved.projects[0].islandConstruction!.owners)).size,
     ).toBe(5);
@@ -65,7 +69,11 @@ describe("island integration and stored progress", () => {
     map.set(key, raw);
     const { workspaceService: s } = await import("./workspaceService");
     const current = s.getSnapshot();
-    expect(current.tasks).toEqual(old.tasks);
+    expect(
+      current.tasks.filter((t) =>
+        old.tasks.some((original) => original.id === t.id),
+      ),
+    ).toEqual(old.tasks);
     expect(current.members).toHaveLength(5);
     expect(current.projects[0].name).toBe("椰风屿 · 体验项目");
     expect(current.projects[0].sceneStage).toBe(6);

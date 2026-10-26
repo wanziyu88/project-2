@@ -26,7 +26,11 @@ describe("本地成果与场景事务", () => {
     const raw = JSON.stringify(old);
     map.set("gridtogether-demo-v1", raw);
     const { workspaceService: s } = await import("./workspaceService");
-    expect(s.getSnapshot().tasks).toEqual(old.tasks);
+    expect(
+      s
+        .getSnapshot()
+        .tasks.filter((t) => old.tasks.some((saved) => saved.id === t.id)),
+    ).toEqual(old.tasks);
     expect(s.getSnapshot().projects[0].sceneTemplate).toBe("treehouse");
     expect(s.getSnapshot().companions?.lin.completedTaskIds).toEqual([
       "task-5",

@@ -139,7 +139,9 @@ export function ProjectDialog({
             场景选定后与项目绑定。
             {template === "dollhouse"
               ? "方寸之间由三位伙伴分别建设箱体、家具和细节。"
-              : "当前为本地保存与 5 位演示成员。"}
+              : template === "treehouse"
+                ? "枫眠谷由四位伙伴分别建设森林、木梯、木屋和林间日常。"
+                : "椰风屿由五位伙伴分别建设房屋、沙滩、水域、棕榈树和细节。"}
           </p>
           <button className="primary-button full-width" type="submit">
             开启我们的项目

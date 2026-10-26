@@ -31,14 +31,18 @@ it("迁移为个人城市时保留原任务、项目和装扮，并持久化备�
   map.set(key, raw);
   const { workspaceService: s } = await import("./workspaceService");
   const current = s.getSnapshot();
-  expect(current.tasks).toEqual(old.tasks);
+  expect(
+    current.tasks.filter((t) =>
+      old.tasks.some((original) => original.id === t.id),
+    ),
+  ).toEqual(old.tasks);
   expect(current.projects[0].sceneStage).toBe(old.projects[0].sceneStage);
   expect(current.personalScenes?.lin).toEqual({
     stage: 2,
     completionSerial: 0,
   });
   expect(map.get("gridtogether-before-personal-city")).toBe(raw);
-  expect(JSON.parse(map.get(key)!).schemaRevision).toBe(6);
+  expect(JSON.parse(map.get(key)!).schemaRevision).toBe(7);
   const savedPet = current.companions!.lin;
   vi.resetModules();
   const { workspaceService: reload } = await import("./workspaceService");
@@ -79,7 +83,13 @@ it("有效完成一次同时保存原团队与个人城市，其他团队不变�
   s.completeTask("task-0", result);
   const after = s.getSnapshot();
   expect(after.tasks).toHaveLength(before.tasks.length);
-  expect(after.personalScenes!.lin.stage).toBe(3);
+  expect(personalProgress(after)).toEqual({
+    total: 21,
+    completed: 8,
+    percent: 38,
+    stage: 2,
+  });
+  expect(after.personalScenes!.lin.stage).toBe(2);
   expect(after.personalScenes!.lin.completionSerial).toBe(1);
   expect(after.projects[0].sceneStage).toBe(4);
   expect(after.projects.find((p) => p.id === second)).toEqual(
@@ -103,7 +113,13 @@ it("编辑、删除、转派与新增只改变统计，不自动解锁或拆除�
   s.completeTask("task-0", result);
   const saved = s.getSnapshot().personalScenes!.lin;
   s.deleteTask("task-1");
-  expect(personalProgress(s.getSnapshot()).percent).toBe(100);
+  // Removing an unfinished task in one project does not finish the other presets.
+  expect(personalProgress(s.getSnapshot())).toEqual({
+    total: 18,
+    completed: 8,
+    percent: 44,
+    stage: 3,
+  });
   expect(s.getSnapshot().personalScenes!.lin).toEqual(saved);
   s.setStatus("task-0", "in_progress");
   const task = s.getSnapshot().tasks.find((t) => t.id === "task-0")!;
