@@ -1,4 +1,4 @@
-import { boxHouseMembers } from "@/utils/boxHouseProgress";
+import { projectMembers } from "@/utils/projectMembers";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Toaster, toast } from "sonner";
 import {
@@ -54,7 +54,7 @@ export default function ImmersiveApp() {
       : data.tasks.filter((t) => t.projectId === project?.id);
   const teamMembers = personal
     ? data.members
-    : boxHouseMembers(project, data.members);
+    : projectMembers(project, data.members);
   useEffect(() => {
     document.documentElement.classList.remove("dark");
     const warning = workspaceService.getLoadWarning();

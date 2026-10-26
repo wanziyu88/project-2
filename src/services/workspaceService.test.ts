@@ -21,6 +21,8 @@ describe("本地成果与场景事务", () => {
   it("迁移旧资料时保留任务并备份原文，补齐模板和精灵", async () => {
     const { createSeed } = await import("./seed");
     const old = createSeed();
+    old.members = old.members.filter((m) => m.id !== "he");
+    old.tasks = old.tasks.filter((t) => t.assigneeId !== "he");
     const raw = JSON.stringify(old);
     map.set("gridtogether-demo-v1", raw);
     const { workspaceService: s } = await import("./workspaceService");

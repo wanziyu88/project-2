@@ -1,4 +1,4 @@
-import { boxHouseMembers } from "@/utils/boxHouseProgress";
+import { projectMembers } from "@/utils/projectMembers";
 import { ArrowRight, CheckCircle, Flag, Sparkle } from "@phosphor-icons/react";
 import { Avatar } from "../Avatar";
 import type { Workspace, Project, Task } from "@/types";
@@ -14,7 +14,7 @@ export function RightPanel({
   tasks: Task[];
 }) {
   const ui = useAppStore();
-  const members = boxHouseMembers(project, data.members);
+  const members = projectMembers(project, data.members);
   const activities = data.activities.filter((a) => a.projectId === project.id);
   const days = daysUntil(project.deadline);
   const hasDeadline = Number.isFinite(days);

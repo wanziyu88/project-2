@@ -1,5 +1,5 @@
 import { MODULES as BOX_MODULES } from "@/scene/boxhouse/boxHouseConfig";
-import { boxHouseMembers } from "@/utils/boxHouseProgress";
+import { projectMembers } from "@/utils/projectMembers";
 import {
   FileText,
   DownloadSimple,
@@ -11,6 +11,7 @@ import { Avatar } from "@/components/Avatar";
 import type { Task, Member, Project } from "@/types";
 import { downloadFile } from "@/services/fileService";
 import { MODULES } from "@/scene/island/islandConfig";
+import { CABIN_MODULES, CABIN_COPY } from "@/scene/cabin/cabinState";
 export function DeliverablesPage({
   tasks,
   members,
@@ -112,7 +113,7 @@ export function MembersPage({
         <Users size={24} />
       </div>
       <div className="members-grid">
-        {boxHouseMembers(project, members).map((m) => {
+        {projectMembers(project, members).map((m) => {
           const mine = tasks.filter((t) => t.assigneeId === m.id);
           return (
             <article className="member-card" key={m.id}>
@@ -122,6 +123,20 @@ export function MembersPage({
                 {m.id === "lin" ? " · 我" : ""}
               </h3>
               <p>{m.role}</p>
+              {project &&
+                (project.sceneTemplate || "treehouse") === "treehouse" && (
+                  <p>
+                    负责建设 ·{" "}
+                    {
+                      CABIN_COPY[
+                        CABIN_MODULES.find(
+                          (id) =>
+                            project.cabinConstruction?.owners[id] === m.id,
+                        ) || "forest"
+                      ].name
+                    }
+                  </p>
+                )}
               {project?.sceneTemplate === "pond" && (
                 <p>
                   负责建设 ·{" "}

@@ -30,6 +30,13 @@ import {
   hasValidIslandConstruction,
 } from "@/utils/islandProgress";
 import { MODULES, NODES } from "@/scene/island/islandConfig";
+import {
+  advanceCabin,
+  migrateCabin,
+  hasValidCabinConstruction,
+} from "@/utils/cabinProgress";
+import { projectMembers } from "@/utils/projectMembers";
+import { CABIN_COPY, CABIN_NODES } from "@/scene/cabin/cabinState";
 const KEY = "gridtogether-demo-v1";
 const listeners = new Set<() => void>();
 let loadWarning = "";
@@ -62,7 +69,19 @@ function load(): Workspace {
         const migration =
           cityMigration ||
           !value.rewardedTaskIds ||
-          value.schemaRevision < 5 ||
+          value.schemaRevision < 6 ||
+          value.projects.some(
+            (p: Project) =>
+              (p.sceneTemplate || "treehouse") === "treehouse" &&
+              (!hasValidCabinConstruction(p, value.members) ||
+                value.tasks.some(
+                  (t: Task) =>
+                    t.projectId === p.id &&
+                    !projectMembers(p, value.members).some(
+                      (m) => m.id === t.assigneeId,
+                    ),
+                )),
+          ) ||
           value.projects.some(
             (p: Project) =>
               p.sceneTemplate === "dollhouse" &&
@@ -108,6 +127,20 @@ function load(): Workspace {
           } catch {
             loadWarning =
               "原数据已载入，但无法保存方寸之间升级备份，请导出本地数据。";
+          }
+        }
+        if (
+          migration &&
+          value.projects.some(
+            (p: Project) => (p.sceneTemplate || "treehouse") === "treehouse",
+          )
+        ) {
+          try {
+            if (!localStorage.getItem("gridtogether-before-fengmian-valley"))
+              localStorage.setItem("gridtogether-before-fengmian-valley", raw);
+          } catch {
+            loadWarning =
+              "原数据已载入，但无法保存枫眠谷升级备份，请导出本地数据。";
           }
         }
         const normalized = normalize(value);
@@ -177,7 +210,10 @@ function normalize(value: Workspace) {
   for (const project of value.projects)
     if (project.sceneTemplate === "dollhouse")
       migrateBoxHouse(project, value.tasks, value.members);
-  value.schemaRevision = 5;
+  for (const project of value.projects)
+    if (project.sceneTemplate === "treehouse")
+      migrateCabin(project, value.tasks, value.members);
+  value.schemaRevision = 6;
   return value;
 }
 let data = load();
@@ -264,6 +300,18 @@ function finishTask(next: Workspace, task: Task) {
         `一起解锁了：${module.name} · ${module.stages[index]}`,
       );
     }
+  } else if (project.sceneTemplate === "treehouse") {
+    for (const id of advanceCabin(project, next.tasks, task.assigneeId)) {
+      const index = CABIN_NODES.indexOf(
+        project.cabinConstruction!.built[id] as (typeof CABIN_NODES)[number],
+      );
+      activity(
+        next,
+        project.id,
+        task.assigneeId,
+        `一起解锁了：${CABIN_COPY[id].name} · ${CABIN_COPY[id].states[index]}`,
+      );
+    }
   } else if (after.stage > before) {
     activity(
       next,
@@ -293,11 +341,15 @@ export const workspaceService = {
       throw Error("请选择有效的负责人。");
     const project = next.projects.find((p) => p.id === task.projectId)!;
     if (
-      !boxHouseMembers(project, next.members).some(
+      !projectMembers(project, next.members).some(
         (m) => m.id === task.assigneeId,
       )
     )
-      throw Error("请选择方寸之间的三位建设伙伴之一。");
+      throw Error(
+        project.sceneTemplate === "treehouse"
+          ? "请选择枫眠谷的四位建设伙伴之一。"
+          : "请选择方寸之间的三位建设伙伴之一。",
+      );
     const idx = next.tasks.findIndex((t) => t.id === task.id);
     if (task.status === "done" && !task.deliverables.length)
       throw Error("请先提交成果，再完成任务。");
@@ -375,6 +427,8 @@ export const workspaceService = {
       );
     if (created.sceneTemplate === "dollhouse")
       migrateBoxHouse(created, [], next.members);
+    if (created.sceneTemplate === "treehouse")
+      migrateCabin(created, [], next.members);
     next.projects.push(created);
     activity(next, project.id, "lin", `开启了新项目「${project.name}」`);
     commit(next);
@@ -405,6 +459,8 @@ export const workspaceService = {
       );
     if (template === "dollhouse")
       migrateBoxHouse(created, sampleTasks, next.members);
+    if (created.sceneTemplate === "treehouse")
+      migrateCabin(created, sampleTasks, next.members);
     next.projects.push(created);
     next.tasks.push(...sampleTasks);
     next.rewardedTaskIds!.push(

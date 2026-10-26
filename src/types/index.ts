@@ -3,6 +3,11 @@ import type {
   ModuleId as BoxModuleId,
 } from "@/scene/boxhouse/boxHouseConfig";
 import type { IslandProgress, ModuleId } from "@/scene/island/islandConfig";
+import type { CabinModule, CabinProgress } from "@/scene/cabin/cabinState";
+export type CabinConstruction = {
+  owners: Record<CabinModule, string>;
+  built: CabinProgress;
+};
 export type Status = "todo" | "in_progress" | "done";
 export type BoxHouseConstruction = {
   owners: Record<BoxModuleId, string>;
@@ -50,6 +55,7 @@ export type Task = {
   comments: { id: string; text: string; author: string }[];
 };
 export type Project = {
+  cabinConstruction?: CabinConstruction;
   boxHouseConstruction?: BoxHouseConstruction;
   islandConstruction?: IslandConstruction;
   sceneTemplate?: SceneTemplate;

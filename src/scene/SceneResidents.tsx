@@ -1,10 +1,11 @@
-import { boxHouseMembers } from "@/utils/boxHouseProgress";
+import { projectMembers } from "@/utils/projectMembers";
 import { useEffect, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Html } from "@react-three/drei";
 import type { Group } from "three";
 import type { Companion, Member, Workspace, Task, Project } from "@/types";
 import { islandResidentPosition } from "./island/residentPositions";
+import { cabinResidentPosition } from "./cabin/cabinIntegration";
 import { useCompanionUI } from "@/store/useCompanionUI";
 import { CompanionBody } from "./CompanionBody";
 import { companionOf } from "@/utils/companion";
@@ -167,7 +168,7 @@ export function SceneResidents({
 }) {
   return (
     <>
-      {boxHouseMembers(project, data.members)
+      {projectMembers(project, data.members)
         .filter((m) => !personal || m.id === CURRENT_USER_ID)
         .map((m, i) => {
           const recent = tasks
@@ -185,19 +186,22 @@ export function SceneResidents({
               position={
                 personal
                   ? [0.1, -0.02, 1.55]
-                  : project?.sceneTemplate === "dollhouse"
-                    ? ([
-                        [-3.05, -0.02, 1.25],
-                        [0.2, -0.02, 2.55],
-                        [3.05, -0.02, 0.65],
-                      ][i] as [number, number, number])
-                    : project
-                      ? islandResidentPosition(project, m.id, i)
-                      : [
-                          [-1.2, 2.4, 0.9, -2.5, 2.2][i % 5],
-                          -0.02,
-                          [1.7, 0.4, 1.8, -0.4, -1.3][i % 5],
-                        ]
+                  : project &&
+                      (project.sceneTemplate || "treehouse") === "treehouse"
+                    ? cabinResidentPosition(project, m.id, i)
+                    : project?.sceneTemplate === "dollhouse"
+                      ? ([
+                          [-3.05, -0.02, 1.25],
+                          [0.2, -0.02, 2.55],
+                          [3.05, -0.02, 0.65],
+                        ][i] as [number, number, number])
+                      : project
+                        ? islandResidentPosition(project, m.id, i)
+                        : [
+                            [-1.2, 2.4, 0.9, -2.5, 2.2][i % 5],
+                            -0.02,
+                            [1.7, 0.4, 1.8, -0.4, -1.3][i % 5],
+                          ]
               }
               task={
                 tasks.find(

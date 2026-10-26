@@ -1,4 +1,5 @@
 import { BoxHouseProgress } from "./BoxHouseProgress";
+import { CabinProgress } from "./CabinProgress";
 import { Check, LockSimple } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import type { Project, Task, Member } from "@/types";
@@ -26,6 +27,8 @@ export function WorldProgress({
     return (
       <BoxHouseProgress project={project} tasks={tasks} members={members} />
     );
+  if ((project.sceneTemplate || "treehouse") === "treehouse")
+    return <CabinProgress project={project} tasks={tasks} members={members} />;
   if (project.sceneTemplate === "pond")
     return <IslandProgress project={project} tasks={tasks} members={members} />;
   return (

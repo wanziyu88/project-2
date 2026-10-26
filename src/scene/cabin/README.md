@@ -26,7 +26,7 @@ npx vite build --config vite.cabin.config.ts
 npx vitest run src/scene/cabin/cabin.test.ts
 ```
 
-独立构建输出在 `dist/cabin-preview/`，入口为 `cabin-preview.html`，资源使用相对路径。需要通过 HTTP 服务打开，不能直接双击 HTML。没有修改原网页入口、旧树屋或业务存档。
+独立构建输出在 `dist/cabin-preview/`，入口为 `cabin-preview.html`，资源使用相对路径。需要通过 HTTP 服务打开，不能直接双击 HTML。2026-10-26 已接入主网页“枫眠谷”，独立入口继续保留。
 
 ## 模块与显示规则
 
@@ -48,9 +48,9 @@ npx vitest run src/scene/cabin/cabin.test.ts
 - 拖动反馈：森林至少 0.3，所有已建成树木均响应；快捷视角、复位、面板滑轨、滚轮和双指缩放不触发甩动。
 - 动物：细节与森林均至少 0.6；细节 0.6 时静态、细节 1 时循环。森林不足时保留输入并显示等待。
 
-屋顶为固定结构，无开合机关。本轮不制作人物、精灵或任务绑定；四模块并不预设未来团队人数。
+屋顶为固定结构，无开合机关。组件自身不处理人物、精灵或任务数据；主网页宿主将四位成员分别绑定森林、木梯、木屋与细节。
 
-## 后续复用接口
+## 复用接口与主网页接入
 
 ```tsx
 <CabinScene
@@ -62,7 +62,7 @@ npx vitest run src/scene/cabin/cabin.test.ts
 />
 ```
 
-组件仅返回三维 group，不创建 Canvas、相机、灯光或 HTML 面板。未来接入主网页时，宿主应把任务完成率映射为这四个数值，并保持主网页的微缩比例；预览滑轨不会随组件带入主网页。预览临时状态只在内存保存，刷新恢复完整小屋，不读写现有 localStorage。
+组件仅返回三维 group，不创建 Canvas、相机、灯光或 HTML 面板。主网页通过 `utils/cabinProgress.ts` 将四位成员当前项目的有效成果映射为四模块最高节点，`WorldCanvas` 保持微缩比例，`CabinDragInput` 衔接原画布手势。主网页不导入独立预览 CSS 或滑轨。独立预览临时状态仍只保存在内存，刷新恢复完整小屋。
 
 可选 `drag` 是宿主维持的稳定对象 `{x: 0, z: 0}`，表示世界空间期望树梢倾斜，组件内部再次限幅。独立预览从单指或左键拖动时实际相机角度变化生成输入，约 90ms 平滑，结束拖动后归零。省略时保留自主微风和动物循环。
 

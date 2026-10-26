@@ -1,10 +1,10 @@
 import type { SceneTemplate } from "@/types";
 export const sceneConfig = {
   treehouse: {
-    name: "林间树屋",
-    english: "Treehouse",
-    description: "在树影之间，搭起共同的小屋",
-    part: "树屋屋顶",
+    name: "枫眠谷",
+    english: "Maple Valley",
+    description: "四份努力，在秋日林间建起温暖的小屋",
+    part: "专属建设模块",
     partStage: 4,
     color: "#82c6b8",
     stages: [
@@ -15,7 +15,7 @@ export const sceneConfig = {
       "完成树屋外观",
       "布置温暖家具",
       "迎接森林伙伴",
-      "我们的树屋完工啦",
+      "枫眠谷已建成",
     ],
   },
   dollhouse: {

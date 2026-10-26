@@ -4,7 +4,12 @@ import { OrbitControls, ContactShadows } from "@react-three/drei";
 import { PerspectiveCamera } from "three";
 import { preservedFov } from "./cameraScale";
 import type { Workspace, Project, Task } from "@/types";
-import { TreehouseScene } from "./TreehouseScene";
+import { CabinScene } from "./cabin/CabinScene";
+import { CabinLighting } from "./cabin/CabinLighting";
+import { CabinDragInput } from "./cabin/CabinDragInput";
+import { CABIN_WORLD_SCALE, CABIN_WORLD_Y } from "./cabin/cabinIntegration";
+import { builtCabinProgress } from "@/utils/cabinProgress";
+import type { CabinDrag } from "./cabin/treeMotion";
 import { BoxHouseScene } from "./boxhouse/BoxHouseScene";
 import { builtBoxHouseProgress } from "@/utils/boxHouseProgress";
 import { resolveProgress as resolveBoxHouse } from "./boxhouse/boxHouseConfig";
@@ -117,6 +122,9 @@ export default function WorldCanvas({
   const template = project?.sceneTemplate || "treehouse";
   const island = !personal && template === "pond";
   const boxHouse = !personal && template === "dollhouse";
+  const cabin = !personal && template === "treehouse";
+  const cabinProgress = builtCabinProgress(project),
+    cabinDrag = useRef<CabinDrag>({ x: 0, z: 0 });
   const boxProgress = builtBoxHouseProgress(project);
   const islandProgress = builtIslandProgress(project);
   const animate = useSceneMotion();
@@ -129,6 +137,7 @@ export default function WorldCanvas({
         boxHouse ? JSON.stringify(boxProgress) : undefined
       }
       data-island-progress={island ? JSON.stringify(islandProgress) : undefined}
+      data-cabin-progress={cabin ? JSON.stringify(cabinProgress) : undefined}
     >
       <Boundary>
         <Canvas
@@ -145,7 +154,9 @@ export default function WorldCanvas({
           }
         >
           <FixedVisualSize />
-          {island ? (
+          {cabin ? (
+            <CabinLighting />
+          ) : island ? (
             <IslandLighting />
           ) : (
             <>
@@ -166,12 +177,15 @@ export default function WorldCanvas({
           {personal ? (
             <CityScene stage={stage} />
           ) : template === "treehouse" ? (
-            <TreehouseScene
-              stage={stage}
-              colors={project?.colors || {}}
-              members={[]}
-              tasks={[]}
-            />
+            <group scale={CABIN_WORLD_SCALE} position={[0, CABIN_WORLD_Y, 0]}>
+              <CabinDragInput drag={cabinDrag.current} />
+              <CabinScene
+                progress={cabinProgress}
+                drag={cabinDrag.current}
+                motionEnabled={animate || document.hidden}
+                paused={document.hidden}
+              />
+            </group>
           ) : template === "dollhouse" ? (
             <group position={[0, -0.85, 0]}>
               <BoxHouseScene
@@ -194,9 +208,9 @@ export default function WorldCanvas({
             tasks={tasks}
             onSelect={onSelect}
             personal={personal}
-            building={!island && !boxHouse && (building || working)}
+            building={!island && !boxHouse && !cabin && (building || working)}
             celebrating={celebrating}
-            project={island || boxHouse ? project : undefined}
+            project={!personal ? project : undefined}
             animate={animate}
           />
           {!island && (
@@ -210,7 +224,7 @@ export default function WorldCanvas({
           )}
           <OrbitControls
             makeDefault
-            target={[0, island ? 0.6 : 0.85, 0]}
+            target={[0, cabin ? 1.45 : island ? 0.6 : 0.85, 0]}
             enablePan={false}
             minDistance={7}
             maxDistance={17}
@@ -229,7 +243,7 @@ export default function WorldCanvas({
           {boxBusy ? "正在开合…" : boxOpen ? "合上箱屋" : "打开箱屋"}
         </button>
       )}
-      {!island && !boxHouse && (building || working) && (
+      {!island && !boxHouse && !cabin && (building || working) && (
         <div className="build-notice" role="status">
           {personal ? "城市建设中" : "一起建设中"} ·{" "}
           {personal ? cityStages[stage] : sceneConfig[template].stages[stage]}

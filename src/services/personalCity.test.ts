@@ -25,6 +25,8 @@ beforeEach(() => {
 it("迁移为个人城市时保留原任务、项目和装扮，并持久化备份与初始阶段", async () => {
   const old = createSeed();
   old.schemaRevision = 2;
+  old.members = old.members.filter((m) => m.id !== "he");
+  old.tasks = old.tasks.filter((t) => t.assigneeId !== "he");
   const raw = JSON.stringify(old);
   map.set(key, raw);
   const { workspaceService: s } = await import("./workspaceService");
@@ -36,7 +38,7 @@ it("迁移为个人城市时保留原任务、项目和装扮，并持久化备�
     completionSerial: 0,
   });
   expect(map.get("gridtogether-before-personal-city")).toBe(raw);
-  expect(JSON.parse(map.get(key)!).schemaRevision).toBe(5);
+  expect(JSON.parse(map.get(key)!).schemaRevision).toBe(6);
   const savedPet = current.companions!.lin;
   vi.resetModules();
   const { workspaceService: reload } = await import("./workspaceService");

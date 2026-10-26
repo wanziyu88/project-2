@@ -1,4 +1,4 @@
-import { boxHouseMembers } from "@/utils/boxHouseProgress";
+import { projectMembers } from "@/utils/projectMembers";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Trash, PaperPlaneTilt } from "@phosphor-icons/react";
@@ -48,7 +48,7 @@ function TaskEditor({ task, close }: { task?: Task; close: () => void }) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [hasEdits, setHasEdits] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
-  const members = boxHouseMembers(
+  const members = projectMembers(
     data.projects.find((p) => p.id === projectId),
     data.members,
   );
