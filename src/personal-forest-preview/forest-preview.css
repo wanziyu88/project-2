@@ -813,3 +813,81 @@ button:active:not(:disabled) {
   color: #778e65;
   font-size: 10px;
 }
+.forest-impact {
+  border-top: 1px solid #e2e8da;
+  margin-top: 12px;
+  padding-top: 12px;
+  font-size: 11px;
+}
+.forest-impact > div:first-child {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.forest-impact b {
+  margin-left: 8px;
+  font-size: 14px;
+  color: #3f6950;
+}
+.forest-impact button {
+  background: transparent;
+  padding: 5px;
+  color: #4d7759;
+  font-size: 10px;
+}
+.forest-impact-levels {
+  display: flex;
+  gap: 9px;
+  margin: 15px 0 10px;
+}
+.forest-impact-levels button {
+  flex: 1;
+  height: 33px;
+  border: 1px solid #ccd7be;
+  border-radius: 50%;
+  position: relative;
+  background: var(--impact-color);
+  color: #233d2c;
+  font-weight: 600;
+}
+.forest-impact-levels button[aria-pressed="true"] {
+  outline: 2px solid #00796f;
+  outline-offset: 3px;
+}
+.forest-impact-levels button:nth-child(n + 4) {
+  color: white;
+}
+.forest-impact p {
+  font-size: 10px;
+  line-height: 1.6;
+  color: #788b6b;
+}
+.forest-impact .forest-impact-save {
+  background: #3f6950;
+  color: white;
+  width: 100%;
+  padding: 10px;
+  border-radius: 5px;
+}
+.forest-task-card {
+  max-height: calc(100dvh - 32px);
+}
+@media (max-width: 650px) {
+  .forest-task-card {
+    bottom: 104px;
+    max-height: 48dvh;
+  }
+  .forest-impact-levels {
+    margin: 10px 0;
+  }
+  .forest-impact-levels button {
+    height: 30px;
+  }
+}
+
+@media (max-width: 650px) {
+  .forest-task-card {
+    max-height: 42dvh;
+  }
+}

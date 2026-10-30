@@ -5,6 +5,7 @@ import {
   type TreeKind,
   type TerrainKind,
 } from "./forestState";
+import type { Impact } from "./forestPresentation";
 const TASKS: [string, string, string, TreeKind, TerrainKind][] = [
   ["枫眠谷", "完成森林氛围板", "02", "ancient", "moss"],
   ["枫眠谷", "梳理木屋动线", "04", "pine", "rock"],
@@ -43,6 +44,23 @@ export function createForestFixtures(count = 12) {
         terrain: TASKS[i][4],
         variant: i % 2,
       });
+    // Two high accents separated by a low, open foreground. Existing saved layouts never use this reset.
+    const layout: number[][] = [];
+    for (let row = 0; row < 3; row++) {
+      let x = -3;
+      for (let col = 0; col < 4; col++) {
+        const r = cached[row * 4 + col];
+        layout.push([x, (row - 1) * 2]);
+        x += r.plot.w;
+      }
+    }
+    [layout[0],layout[8]]=[layout[8],layout[0]];
+    const levels: Impact[] = [5, 4, 3, 2, 3, 5, 1, 2, 3, 4, 1, 2];
+    cached = cached.map((r, i) => ({
+      ...r,
+      impact: levels[i],
+      plot: { ...r.plot, x: layout[i][0], z: layout[i][1] },
+    }));
   }
   let result = cached.slice(0, Math.min(12, count));
   for (let i = 12; i < count; i++) result = appendMemory(result, demoTask(i));

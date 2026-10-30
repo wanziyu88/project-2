@@ -6,6 +6,7 @@ import {
   type ForestMemory,
 } from "../scene/forest/forestState";
 export const FOREST_PREVIEW_KEY = "gridtogether-personal-forest-preview-v1";
+export const FOREST_BACKUP_KEY = "gridtogether-personal-forest-before-1029";
 export type PreviewState = {
   records: ForestMemory[];
   mode: "sample" | "empty";
@@ -22,6 +23,11 @@ export function validRecords(value: unknown): value is ForestMemory[] {
       ids.has(r.taskId) ||
       r.id !== `forest-${r.taskId}` ||
       r.generatorVersion !== 1
+    )
+      return false;
+    if (
+      (r.impact !== undefined && ![1, 2, 3, 4, 5].includes(r.impact)) ||
+      (r.visualVersion !== undefined && r.visualVersion !== 2)
     )
       return false;
     if (
@@ -79,7 +85,9 @@ export function validRecords(value: unknown): value is ForestMemory[] {
     return true;
   });
 }
-export function loadPreview(storage: Pick<Storage, "getItem">): {
+export function loadPreview(
+  storage: Pick<Storage, "getItem"> & Partial<Pick<Storage, "setItem">>,
+): {
   state: PreviewState;
   warning: string | null;
   writable: boolean;
@@ -89,11 +97,49 @@ export function loadPreview(storage: Pick<Storage, "getItem">): {
     if (raw) {
       const v = JSON.parse(raw);
       if (
-        v.version !== 1 ||
+        ![1, 2].includes(v.version) ||
         !validRecords(v.records) ||
         !["sample", "empty"].includes(v.mode)
       )
         throw Error("invalid");
+      const needsMigration =
+        v.version === 1 ||
+        v.records.some(
+          (r: ForestMemory) => r.impact === undefined || r.visualVersion !== 2,
+        );
+      if (needsMigration) {
+        try {
+          if (!storage.setItem)
+            return {
+              state: { records: v.records, mode: v.mode },
+              warning: "旧预览存档需要备份后升级，当前只读显示。",
+              writable: false,
+            };
+          if (!storage.getItem(FOREST_BACKUP_KEY))
+            storage.setItem(FOREST_BACKUP_KEY, raw);
+          const records = v.records.map((r: ForestMemory) => ({
+            ...r,
+            impact: r.impact ?? 3,
+            visualVersion: 2,
+          }));
+          storage.setItem(
+            FOREST_PREVIEW_KEY,
+            JSON.stringify({ version: 2, records, mode: v.mode }),
+          );
+          return {
+            state: { records, mode: v.mode },
+            warning: null,
+            writable: true,
+          };
+        } catch {
+          return {
+            state: { records: v.records, mode: v.mode },
+            warning:
+              "旧预览存档暂时无法备份或升级，当前只读显示，原记录已保留。",
+            writable: false,
+          };
+        }
+      }
       return {
         state: { records: v.records, mode: v.mode },
         warning: null,
@@ -117,5 +163,5 @@ export function savePreview(
   storage: Pick<Storage, "setItem">,
   state: PreviewState,
 ) {
-  storage.setItem(FOREST_PREVIEW_KEY, JSON.stringify({ version: 1, ...state }));
+  storage.setItem(FOREST_PREVIEW_KEY, JSON.stringify({ version: 2, ...state }));
 }

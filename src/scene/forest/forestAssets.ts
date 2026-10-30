@@ -1,10 +1,13 @@
-import { Euler, Quaternion, Vector3 } from "three";
+import { Box3, Color, Euler, Matrix4, Quaternion, Vector3 } from "three";
+import { impactStyle } from "./forestPresentation";
 import { random, type ForestMemory, type TreeKind } from "./forestState";
 
 export type Shape =
   "box" | "trunk" | "cone" | "crown" | "rock" | "leaf" | "cap" | "water";
 export type V3 = [number, number, number];
 export type Part = {
+  intro?: { unit: string; pivot: V3; ground: boolean };
+  plantRoot?: V3;
   shape: Shape;
   p: V3;
   s: V3;
@@ -23,6 +26,7 @@ export const LEAVES = [
 const Y = new Vector3(0, 1, 0);
 class Builder {
   parts: Part[] = [];
+  intro = { unit: "ground", pivot: [0, 0, 0] as V3, ground: true };
   constructor(
     public id: string,
     public origin: V3 = [0, 0, 0],
@@ -35,6 +39,11 @@ class Builder {
     const x = p[0] * Math.cos(this.yaw) + p[2] * Math.sin(this.yaw),
       z = -p[0] * Math.sin(this.yaw) + p[2] * Math.cos(this.yaw);
     this.parts.push({
+      intro: {
+        ...this.intro,
+        unit: `${this.id}/${this.intro.unit}`,
+        pivot: [...this.intro.pivot],
+      },
       id: this.id,
       shape,
       p: [
@@ -219,6 +228,8 @@ function fern(
   s: number,
   angle: number,
 ) {
+  const oldIntro = b.intro;
+  b.intro = { unit: `fern-${x}-${z}`, pivot: [x, y, z], ground: false };
   for (let i = 0; i < 5; i++)
     b.add(
       "leaf",
@@ -231,10 +242,13 @@ function fern(
       LEAVES[1 + (i % 3)],
       [0, -i * 1.26 - angle, -0.25],
     );
+  b.intro = oldIntro;
 }
 /** Local coordinates keep even very distant plots precise after the render-origin shift. */
 export function buildPlotParts(r: ForestMemory, detail = true): Part[] {
-  const { w, d, height: h } = r.plot,
+  const { w, d } = r.plot,
+    influence = impactStyle(r),
+    h = influence.height,
     terrain = r.recipe.terrain,
     rng = random(r.seed),
     b = new Builder(r.id);
@@ -284,6 +298,7 @@ export function buildPlotParts(r: ForestMemory, detail = true): Part[] {
     for (let i = 0; i < 4; i++) {
       const x = -w * 0.17 + (rng() - 0.5) * w * 0.3,
         z = -d * 0.16 + (rng() - 0.5) * d * 0.32;
+      b.intro = { unit: `pond-plant-${i}`, pivot: [x, h, z], ground: false };
       b.add("leaf", [x, h + 0.04, z], [0.08, 0.007, 0.07], "#709b71", [
         0,
         rng() * 6,
@@ -293,6 +308,7 @@ export function buildPlotParts(r: ForestMemory, detail = true): Part[] {
         b.add("cap", [x, h + 0.058, z], [0.024, 0.025, 0.024], "#e4c1cd");
     }
   }
+  b.intro = { unit: "ground", pivot: [0, 0, 0], ground: true };
   if (terrain === "terrace") {
     b.add("box", [0, h + 0.06, 0], [w * 0.63, 0.12, d * 0.63], "#adb88f");
     b.add("box", [0, h + 0.13, 0], [w * 0.63, 0.025, d * 0.63], "#ced9b0");
@@ -305,6 +321,11 @@ export function buildPlotParts(r: ForestMemory, detail = true): Part[] {
       );
   }
   if (terrain === "rock") {
+    b.intro = {
+      unit: "rock-1",
+      pivot: [-w * 0.19, h, -d * 0.23],
+      ground: false,
+    };
     b.add(
       "rock",
       [-w * 0.19, h + 0.11, -d * 0.23],
@@ -312,6 +333,7 @@ export function buildPlotParts(r: ForestMemory, detail = true): Part[] {
       "#9eaa95",
       [0.1, rng() * 2, 0.08],
     );
+    b.intro = { unit: "rock-2", pivot: [w * 0.23, h, d * 0.21], ground: false };
     b.add(
       "rock",
       [w * 0.23, h + 0.06, d * 0.21],
@@ -320,6 +342,37 @@ export function buildPlotParts(r: ForestMemory, detail = true): Part[] {
       [0.2, 1, 0.1],
     );
   }
+  const makeTree: typeof treeParts = (...args) => {
+    const parts = treeParts(...args),
+      base = args[2];
+    const m = new Matrix4(),
+      scale = new Matrix4().makeScale(
+        influence.crown,
+        influence.tree,
+        influence.crown,
+      ),
+      pos = new Vector3(),
+      q = new Quaternion(),
+      sz = new Vector3();
+    for (const part of parts) {
+      m.compose(
+        pos.set(part.p[0] - base[0], part.p[1] - base[1], part.p[2] - base[2]),
+        q.fromArray(part.q),
+        sz.fromArray(part.s),
+      ).premultiply(scale);
+      m.decompose(pos, q, sz);
+      part.intro = {
+        unit: `${r.id}/tree-${args[4]}`,
+        pivot: [...base],
+        ground: false,
+      };
+      if (args[1] !== "snag") part.plantRoot = [...base];
+      part.p = [pos.x + base[0], pos.y + base[1], pos.z + base[2]];
+      part.q = q.toArray() as Part["q"];
+      part.s = sz.toArray() as V3;
+    }
+    return parts;
+  };
   const rootY = h + (terrain === "terrace" ? 0.15 : 0.035);
   let treeScale =
     r.recipe.tree === "ancient"
@@ -331,7 +384,7 @@ export function buildPlotParts(r: ForestMemory, detail = true): Part[] {
           : 0.83 + rng() * 0.19;
   if (w === 1) treeScale = Math.min(0.83, treeScale);
   b.parts.push(
-    ...treeParts(
+    ...makeTree(
       r.id,
       r.recipe.tree,
       [treeX, rootY, treeZ],
@@ -343,7 +396,7 @@ export function buildPlotParts(r: ForestMemory, detail = true): Part[] {
   );
   if (w * d >= 4 && terrain !== "wetland") {
     b.parts.push(
-      ...treeParts(
+      ...makeTree(
         r.id,
         r.recipe.tree === "ancient" ? "sapling" : r.recipe.tree,
         [-0.62, rootY, -0.56],
@@ -355,7 +408,7 @@ export function buildPlotParts(r: ForestMemory, detail = true): Part[] {
     );
     if (r.recipe.tree !== "ancient")
       b.parts.push(
-        ...treeParts(
+        ...makeTree(
           r.id,
           "sapling",
           [0.57, h + 0.035, 0.51],
@@ -376,6 +429,11 @@ export function buildPlotParts(r: ForestMemory, detail = true): Part[] {
       const z =
         side >= 2 ? (side === 2 ? -1 : 1) * (d / 2 - 0.13) : offset * (d - 0.3);
       const n = i % 6;
+      b.intro = {
+        unit: `detail-${i}`,
+        pivot: [x, h + 0.035, z],
+        ground: false,
+      };
       if (n === 0) fern(b, x, h + 0.035, z, 0.2 + rng() * 0.08, rng() * 6);
       if (n === 1)
         b.add(
@@ -428,6 +486,11 @@ export function buildPlotParts(r: ForestMemory, detail = true): Part[] {
             [0, rng() * 6, (rng() - 0.5) * 0.4],
           );
     }
+    b.intro = {
+      unit: "fallen-wood",
+      pivot: [-w * 0.15, h, -d * 0.28],
+      ground: false,
+    };
     if (terrain === "humus") {
       b.add(
         "trunk",
@@ -446,6 +509,7 @@ export function buildPlotParts(r: ForestMemory, detail = true): Part[] {
       fern(b, -w * 0.15, h + 0.16, d * 0.28, 0.2, 0.5);
     }
     // Very low patches add relief without losing the square top surface.
+    b.intro = { unit: "ground", pivot: [0, 0, 0], ground: true };
     if (terrain !== "wetland")
       for (let i = 0; i < 3; i++)
         b.add(
@@ -455,5 +519,87 @@ export function buildPlotParts(r: ForestMemory, detail = true): Part[] {
           top,
         );
   }
+  const leafColor = new Color(influence.leaf);
+  for (const part of b.parts) {
+    if (part.intro) {
+      part.intro.pivot[0] *= influence.footprint;
+      part.intro.pivot[2] *= influence.footprint;
+    }
+    if (part.plantRoot) {
+      part.plantRoot[0] *= influence.footprint;
+      part.plantRoot[2] *= influence.footprint;
+    }
+    part.p[0] *= influence.footprint;
+    part.p[2] *= influence.footprint;
+    part.s[0] *= influence.footprint;
+    part.s[2] *= influence.footprint;
+    if (part.p[1] > rootY + 0.2) {
+      if (["crown", "leaf", "cone"].includes(part.shape)) {
+        const tone = new Color(part.color).getHSL({ h: 0, s: 0, l: 0 }).l;
+        part.color = leafColor
+          .clone()
+          .multiplyScalar(0.92 + tone * 0.2)
+          .getStyle();
+      }
+    }
+  }
+  // Keep complete geometry within its reserved parcel, including rotated crowns.
+  const bounds = boundsForParts(b.parts);
+  const fx = Math.min(
+    1,
+    ((w * influence.footprint) / 2 - 0.015) /
+      Math.max(Math.abs(bounds.min.x), Math.abs(bounds.max.x)),
+  );
+  const fz = Math.min(
+    1,
+    ((d * influence.footprint) / 2 - 0.015) /
+      Math.max(Math.abs(bounds.min.z), Math.abs(bounds.max.z)),
+  );
+  for (const part of b.parts) {
+    if (part.intro) {
+      part.intro.pivot[0] *= fx;
+      part.intro.pivot[2] *= fz;
+    }
+    if (part.plantRoot) {
+      part.plantRoot[0] *= fx;
+      part.plantRoot[2] *= fz;
+    }
+    part.p[0] *= fx;
+    part.s[0] *= fx;
+    part.p[2] *= fz;
+    part.s[2] *= fz;
+  }
   return b.parts;
+}
+
+export function boundsForParts(parts: Part[]) {
+  const box = new Box3(),
+    matrix = new Matrix4(),
+    pos = new Vector3(),
+    q = new Quaternion(),
+    scale = new Vector3();
+  for (const part of parts) {
+    const radius = ["crown", "rock", "leaf"].includes(part.shape) ? 1 : 0.5;
+    matrix.compose(
+      pos.fromArray(part.p),
+      q.fromArray(part.q),
+      scale.fromArray(part.s),
+    );
+    box.union(
+      new Box3(
+        new Vector3(-radius, -radius, -radius),
+        new Vector3(radius, radius, radius),
+      ).applyMatrix4(matrix),
+    );
+  }
+  return box;
+}
+const boundsCache = new WeakMap<ForestMemory, Box3>();
+export function plotModelBounds(r: ForestMemory) {
+  let box = boundsCache.get(r);
+  if (!box) {
+    box = boundsForParts(buildPlotParts(r));
+    boundsCache.set(r, box);
+  }
+  return box;
 }

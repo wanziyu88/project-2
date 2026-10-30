@@ -1,3 +1,9 @@
+import {
+  impactStyle,
+  OVERVIEW_YAW,
+  OVERVIEW_ELEVATION,
+  type Impact,
+} from "./forestPresentation";
 /** Standalone forest data contract. No dependency on the main workspace or storage. */
 export const GENERATOR_VERSION = 1;
 export const TREE_NAMES = {
@@ -33,6 +39,8 @@ export type TaskMemoryInput = {
   outcome: string;
 };
 export type ForestMemory = TaskMemoryInput & {
+  impact?: Impact;
+  visualVersion?: 2;
   id: string;
   generatorVersion: 1;
   seed: number;
@@ -113,14 +121,29 @@ export function appendMemory(
   const d = w === 2 || size > 0.42 ? 2 : 1;
   const occupied = occupiedCells(records);
   let location: [number, number] = [0, 0];
+  let bestScore = Infinity,
+    candidates = 0;
+  const minX = Math.min(0, ...records.map((r) => r.plot.x));
+  const maxX = Math.max(0, ...records.map((r) => r.plot.x + r.plot.w));
+  const minZ = Math.min(0, ...records.map((r) => r.plot.z));
+  const maxZ = Math.max(0, ...records.map((r) => r.plot.z + r.plot.d));
   for (const [x, z] of spiral()) {
     let free = true;
     for (let dx = 0; dx < w; dx++)
       for (let dz = 0; dz < d; dz++)
         if (occupied.has(key(x + dx, z + dz))) free = false;
     if (free) {
-      location = [x, z];
-      break;
+      // Score only a bounded set of empty slots; existing memories never move.
+      const spanX = Math.max(maxX, x + w) - Math.min(minX, x);
+      const spanZ = Math.max(maxZ, z + d) - Math.min(minZ, z);
+      const ratio = Math.max(spanX, spanZ) / Math.min(spanX, spanZ);
+      const score =
+        Math.hypot(x + w / 2, z + d / 2) + Math.abs(ratio - 1.618) * 0.8;
+      if (score < bestScore) {
+        bestScore = score;
+        location = [x, z];
+      }
+      if (++candidates === 12 || records.length === 0) break;
     }
   }
   const [x, z] = location;
@@ -143,6 +166,8 @@ export function appendMemory(
     ...records,
     {
       ...task,
+      impact: 3,
+      visualVersion: 2,
       id: `forest-${task.taskId}`,
       seed,
       generatorVersion: GENERATOR_VERSION,
@@ -228,17 +253,31 @@ export function intersectsForestView(
   center: [number, number],
   width: number,
   aspect: number,
+  yaw = OVERVIEW_YAW,
+  elevation = OVERVIEW_ELEVATION,
+  targetY = 0.45,
 ) {
   const [x, z] = plotCenter(r),
     dx = x - center[0],
     dz = z - center[1];
-  const sx = (dx - dz) * Math.SQRT1_2,
-    sy = -(dx + dz) / Math.sqrt(6) - 0.45 * Math.sqrt(2 / 3);
-  const rx = ((r.plot.w + r.plot.d) * Math.SQRT1_2) / 2 + 0.4,
-    ry = (r.plot.w + r.plot.d) / Math.sqrt(6) / 2;
+  const sx = dx * Math.cos(yaw) - dz * Math.sin(yaw),
+    sy =
+      -(dx * Math.sin(yaw) + dz * Math.cos(yaw)) * Math.sin(elevation) -
+      targetY * Math.cos(elevation);
+  const rx =
+      (r.plot.w * Math.abs(Math.cos(yaw)) +
+        r.plot.d * Math.abs(Math.sin(yaw))) /
+        2 +
+      0.4,
+    ry =
+      ((r.plot.w * Math.abs(Math.sin(yaw)) +
+        r.plot.d * Math.abs(Math.cos(yaw))) *
+        Math.sin(elevation)) /
+      2;
   const top =
-    (r.plot.height + (r.recipe.tree === "ancient" ? 2.2 : 1.8)) *
-    Math.sqrt(2 / 3);
+    (impactStyle(r).height +
+      (r.recipe.tree === "ancient" ? 2.2 : 1.8) * impactStyle(r).tree) *
+    Math.cos(elevation);
   return (
     sx + rx >= -width / 2 - 0.6 &&
     sx - rx <= width / 2 + 0.6 &&

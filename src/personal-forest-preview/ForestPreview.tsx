@@ -7,13 +7,13 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import type { ProximityValues } from "../scene/forest/ForestProximity";
 import { Canvas } from "@react-three/fiber";
 import {
   Tree,
   List,
   X,
   Plus,
-  Minus,
   Crosshair,
   ArrowUpRight,
   SlidersHorizontal,
@@ -45,7 +45,18 @@ import {
   type ForestMemory,
 } from "../scene/forest/forestState";
 import { createForestFixtures, demoTask } from "../scene/forest/forestFixtures";
-import { loadPreview, savePreview, type PreviewState } from "./previewStorage";
+import {
+  loadPreview,
+  savePreview,
+  FOREST_PREVIEW_KEY,
+  FOREST_BACKUP_KEY,
+  type PreviewState,
+} from "./previewStorage";
+import {
+  IMPACTS,
+  IMPACT_STYLE,
+  type Impact,
+} from "../scene/forest/forestPresentation";
 import { useSceneMotion } from "../scene/useSceneMotion";
 import "./forest-preview.css";
 
@@ -97,6 +108,12 @@ export default function ForestPreview() {
     [outcomeOpen, setOutcomeOpen] = useState(false);
   const [dateFrom, setDateFrom] = useState(""),
     [dateTo, setDateTo] = useState("");
+  const [, setClickAnchor] = useState<[number, number] | null>(null);
+  const [editing, setEditing] = useState(false),
+    [draftImpact, setDraftImpact] = useState<Impact>(3);
+  const introCancelled = useRef(false);
+  const proximityValues = useRef<ProximityValues>(new Map());
+  const [sceneEpoch, setSceneEpoch] = useState(0);
   const [view, setView] = useState<ForestView>(INITIAL_VIEW),
     [command, setCommand] = useState<CameraCommand>({
       serial: 0,
@@ -132,6 +149,9 @@ export default function ForestPreview() {
           view.center,
           view.width,
           viewport.width / viewport.height,
+          view.yaw,
+          view.elevation,
+          view.targetY,
         ),
       ),
     [index, view, viewport],
@@ -175,13 +195,15 @@ export default function ForestPreview() {
       setCommand((c) => ({ serial: c.serial + 1, type, point })),
     [],
   );
-  const choose = useCallback((id: string | null) => {
+  const choose = useCallback((id: string | null, anchor?: [number, number]) => {
     setSelectedId(id);
     setOutcomeOpen(false);
+    setEditing(false);
+    if (id) introCancelled.current = true;
+    setClickAnchor(anchor ?? null);
   }, []);
   const locate = (r: ForestMemory) => {
     choose(r.id);
-    issue("focus", plotCenter(r));
     setListOpen(false);
     setToolsOpen(false);
   };
@@ -238,6 +260,14 @@ export default function ForestPreview() {
     }
   }
   function preset(empty: boolean) {
+    try {
+      const raw = localStorage.getItem(FOREST_PREVIEW_KEY);
+      if (raw && !localStorage.getItem(FOREST_BACKUP_KEY + "-preset"))
+        localStorage.setItem(FOREST_BACKUP_KEY + "-preset", raw);
+    } catch {
+      setNotice("无法备份当前预览，本次保留原记录。");
+      return;
+    }
     if (
       !commit({
         mode: empty ? "empty" : "sample",
@@ -253,6 +283,8 @@ export default function ForestPreview() {
     setDateFrom("");
     setDateTo("");
     issue("home", HOME);
+    introCancelled.current = false;
+    setSceneEpoch((v) => v + 1);
   }
   function add() {
     let n = saved.records.length;
@@ -267,12 +299,27 @@ export default function ForestPreview() {
       setNotice("一份新的记忆已长成，可以点击“定位最新”查看。");
     }
   }
-  const anchor = view.anchor ?? [viewport.width - 340, 180];
+  function updateImpact() {
+    if (!selected || stress) return;
+    if (
+      commit({
+        ...saved,
+        records: saved.records.map((r) =>
+          r.id === selected.id
+            ? { ...r, impact: draftImpact, visualVersion: 2 }
+            : r,
+        ),
+      })
+    ) {
+      setEditing(false);
+      setNotice("影响因子已保存，地块位置保持不变。");
+    }
+  }
   const cardStyle =
     viewport.width > 650
       ? {
-          left: Math.max(20, Math.min(viewport.width - 334, anchor[0] + 36)),
-          top: Math.max(118, Math.min(viewport.height - 410, anchor[1] - 140)),
+          left: viewport.width - 326,
+          top: Math.max(16, (viewport.height - 520) / 2),
         }
       : {};
   return (
@@ -285,6 +332,11 @@ export default function ForestPreview() {
         data-world-x={view.center[0].toFixed(2)}
         data-world-z={view.center[1].toFixed(2)}
         data-view-width={view.width.toFixed(2)}
+        data-view-mode={view.mode}
+        data-view-yaw={view.yaw.toFixed(3)}
+        onPointerDownCapture={() => {
+          introCancelled.current = true;
+        }}
       >
         <ForestBoundary>
           <Canvas
@@ -306,24 +358,31 @@ export default function ForestPreview() {
           >
             <ForestCamera
               command={command}
+              proximityValues={proximityValues}
               home={HOME}
               selected={selected}
               visible={visible}
               onView={setView}
               onSelect={choose}
               onHover={setHoveredId}
+              motion={motion}
             />
             <PersonalForestScene
+              key={sceneEpoch}
               records={visible}
               origin={view.origin}
               center={view.center}
               viewWidth={view.width}
+              proximityValues={proximityValues}
+              overviewActive={view.mode === "overview"}
+              detailActive={view.mode === "detail"}
               selectedId={selectedId}
               hoveredId={hoveredId}
               bornId={bornId}
               motion={motion}
               highlightIds={highlightIds}
               onStats={setStats}
+              introCancelled={introCancelled}
             />
           </Canvas>
         </ForestBoundary>
@@ -373,13 +432,6 @@ export default function ForestPreview() {
         </span>
       </div>
       <nav className="forest-dock" aria-label="森林浏览工具">
-        <button title="缩小" aria-label="缩小" onClick={() => issue("zoomOut")}>
-          <Minus size={18} />
-        </button>
-        <button title="放大" aria-label="放大" onClick={() => issue("zoomIn")}>
-          <Plus size={18} />
-        </button>
-        <i />
         <button
           title="回到起点"
           aria-label="回到起点"
@@ -390,7 +442,12 @@ export default function ForestPreview() {
         <button
           className="forest-latest"
           disabled={!records.length}
-          onClick={() => records.length && locate(records[records.length - 1])}
+          onClick={() => {
+            if (records.length) {
+              choose(null);
+              issue("focus", plotCenter(records[records.length - 1]));
+            }
+          }}
         >
           <ArrowUpRight size={18} />
           <span>定位最新</span>
@@ -410,7 +467,7 @@ export default function ForestPreview() {
       </nav>
       <p className="forest-gesture-hint">
         <span>拖动平移</span>
-        <span>滚轮缩放</span>
+        <span>{selected ? "关闭卡片返回总览" : "固定浏览尺度"}</span>
         <span>点击地块查看</span>
       </p>
       {listOpen && (
@@ -500,7 +557,7 @@ export default function ForestPreview() {
                 <span>
                   <strong>{r.taskTitle}</strong>
                   <small>
-                    {r.projectName} · {memoryDate(r)}
+                    {r.projectName} · {memoryDate(r)} · 影响 {r.impact ?? 3}
                   </small>
                 </span>
                 <ArrowUpRight size={16} />
@@ -575,6 +632,51 @@ export default function ForestPreview() {
             查看成果记录 <ArrowRight size={16} />
           </button>
           {outcomeOpen && <p className="forest-outcome">{selected.outcome}</p>}
+          <div className="forest-impact" data-impact={selected.impact ?? 3}>
+            <div>
+              <span>
+                影响因子 <b>{selected.impact ?? 3}</b>
+              </span>
+              <button
+                disabled={stress}
+                onClick={() => {
+                  setDraftImpact(selected.impact ?? 3);
+                  setEditing(!editing);
+                }}
+              >
+                调整影响因子
+              </button>
+            </div>
+            {editing && (
+              <>
+                <div
+                  className="forest-impact-levels"
+                  role="group"
+                  aria-label="选择影响因子"
+                >
+                  {IMPACTS.map((level) => (
+                    <button
+                      key={level}
+                      aria-label={`影响因子 ${level}`}
+                      aria-pressed={draftImpact === level}
+                      onClick={() => setDraftImpact(level)}
+                      style={
+                        {
+                          "--impact-color": IMPACT_STYLE[level].leaf,
+                        } as React.CSSProperties
+                      }
+                    >
+                      {level}
+                    </button>
+                  ))}
+                </div>
+                <p>调整地台与树木的体量和色阶，位置保持固定。</p>
+                <button className="forest-impact-save" onClick={updateImpact}>
+                  保存影响因子
+                </button>
+              </>
+            )}
+          </div>
           <p className="forest-card-caption">
             由 {selected.ownerAtCompletion} 留下的第{" "}
             {records.indexOf(selected) + 1} 份记忆
@@ -599,7 +701,7 @@ export default function ForestPreview() {
           <p>此页面使用独立示例数据，不影响主网页。</p>
           <div className="forest-preset-buttons">
             <button onClick={() => preset(true)}>空场景</button>
-            <button onClick={() => preset(false)}>12 条预设</button>
+            <button onClick={() => preset(false)}>载入紧凑示例</button>
             <button
               aria-pressed={stress}
               onClick={() => {

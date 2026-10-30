@@ -1,3 +1,5 @@
+import { introSchedule } from "./forestIntro";
+import { proximityScale } from "./ForestProximity";
 import { describe, it, expect } from "vitest";
 import {
   appendMemory,
@@ -10,7 +12,15 @@ import {
   TERRAIN_NAMES,
 } from "./forestState";
 import { createForestFixtures, demoTask } from "./forestFixtures";
-import { buildPlotParts } from "./forestAssets";
+import { buildPlotParts, plotModelBounds } from "./forestAssets";
+import {
+  IMPACTS,
+  copyPose,
+  overviewPose,
+  interpolatePose,
+  growthScale,
+  forestWind,
+} from "./forestPresentation";
 import {
   loadPreview,
   savePreview,
@@ -19,6 +29,99 @@ import {
 } from "../../personal-forest-preview/previewStorage";
 
 describe("independent task forest", () => {
+  it("groups whole trees and schedules stable local randomness from left to right", () => {
+    const r = createForestFixtures()[0],
+      parts = buildPlotParts(r);
+    const tree = parts.filter((p) => p.intro?.unit.includes("/tree-"));
+    expect(tree.length).toBeGreaterThan(3);
+    expect(
+      new Set(
+        tree
+          .filter((p) => p.plantRoot?.[0] === 0 && p.plantRoot?.[2] === 0)
+          .map((p) => p.intro?.unit),
+      ).size,
+    ).toBe(1);
+    expect(new Set(parts.map((p) => p.intro?.unit)).size).toBeGreaterThan(5);
+    const units = [
+      { id: "a/ground", task: "a", x: 0, ground: true },
+      { id: "a/tree", task: "a", x: 0, ground: false },
+      { id: "b/ground", task: "b", x: 10, ground: true },
+    ];
+    const s = introSchedule(units);
+    expect(introSchedule(units)).toEqual(s);
+    expect(s.get("a/tree")!).toBeGreaterThanOrEqual(s.get("a/ground")! + 0.1);
+    expect(s.get("b/ground")!).toBeGreaterThan(s.get("a/tree")!);
+  });
+  it("maps proximity continuously and clamps the influence radius", () => {
+    expect(proximityScale(0)).toBeCloseTo(1.14);
+    expect(proximityScale(100)).toBeCloseTo(1.07);
+    expect(proximityScale(200)).toBe(1);
+    expect(proximityScale(800)).toBe(1);
+  });
+  it("keeps inactive plants static and marks only living tree parts for root motion", () => {
+    for (let t = 0; t < 10; t += 0.1) {
+      expect(forestWind(t, 0)).toBeCloseTo(0);
+      expect(Math.abs(forestWind(t, 1))).toBeLessThanOrEqual(0.018);
+    }
+    for (const r of createForestFixtures()) {
+      const moving = buildPlotParts(r).filter((p) => p.plantRoot);
+      if (r.recipe.tree !== "snag") expect(moving.length).toBeGreaterThan(0);
+      expect(moving.every((p) => p.shape !== "water")).toBe(true);
+    }
+  });
+  it("preserves old memories when migration backup fails and backs up before upgrading", () => {
+    const records = createForestFixtures().map(
+      ({ impact, visualVersion, ...r }) => r,
+    );
+    const raw = JSON.stringify({ version: 1, mode: "sample", records });
+    const values = new Map([[FOREST_PREVIEW_KEY, raw]]);
+    const failed = loadPreview({
+      getItem: (k) => values.get(k) ?? null,
+      setItem: () => {
+        throw Error("quota");
+      },
+    });
+    expect(failed.state.records).toEqual(records);
+    expect(failed.writable).toBe(false);
+    expect(values.get(FOREST_PREVIEW_KEY)).toBe(raw);
+    const upgraded = loadPreview({
+      getItem: (k) => values.get(k) ?? null,
+      setItem: (k, v) => {
+        values.set(k, v);
+      },
+    });
+    expect([...values.values()]).toContain(raw);
+    expect(upgraded.state.records.every((r) => r.impact === 3)).toBe(true);
+    expect(upgraded.state.records.map((r) => r.plot)).toEqual(
+      records.map((r) => r.plot),
+    );
+  });
+  it("increases all model heights across five influence levels without changing recipes or coordinates", () => {
+    for (const record of createForestFixtures()) {
+      const before = JSON.stringify(record);
+      let previous = 0;
+      for (const impact of IMPACTS) {
+        const box = plotModelBounds({ ...record, impact });
+        expect(box.max.y).toBeGreaterThan(previous);
+        previous = box.max.y;
+        expect(box.max.x - box.min.x).toBeLessThanOrEqual(record.plot.w + 0.05);
+        expect(box.max.z - box.min.z).toBeLessThanOrEqual(record.plot.d + 0.05);
+      }
+      expect(JSON.stringify(record)).toBe(before);
+    }
+  });
+  it("restores an independent camera snapshot exactly and bounds opening growth", () => {
+    const original = overviewPose([4, -7]);
+    const saved = copyPose(original);
+    original.center[0] = 100;
+    const detail = { ...original, width: 8, yaw: 0.5, elevation: 0.4 };
+    expect(interpolatePose(detail, saved, 1)).toEqual(overviewPose([4, -7]));
+    expect(growthScale(0)).toBe(0.06);
+    expect(growthScale(1)).toBe(1);
+    expect(
+      Math.max(...Array.from({ length: 101 }, (_, i) => growthScale(i / 100))),
+    ).toBeLessThan(1.08);
+  });
   it("starts with 12 stable task memories covering the model library and fixed dates", () => {
     const a = createForestFixtures(),
       b = createForestFixtures();
@@ -98,7 +201,7 @@ describe("independent task forest", () => {
     const visible = all.filter((r) =>
       intersectsForestView(r, [0.5, 0.5], 13, 1280 / 720),
     );
-    expect(visible.length).toBeLessThan(130);
+    expect(visible.length).toBeLessThan(150);
     expect(visible.length).toBeGreaterThan(20);
     const shifted = all.map((r) => ({
       ...r,
@@ -150,7 +253,14 @@ describe("independent task forest", () => {
     expect(
       validRecords([
         records[0],
-        { ...records[1], plot: { ...records[1].plot, x: 0, z: 0 } },
+        {
+          ...records[1],
+          plot: {
+            ...records[1].plot,
+            x: records[0].plot.x,
+            z: records[0].plot.z,
+          },
+        },
       ]),
     ).toBe(false);
     expect(
