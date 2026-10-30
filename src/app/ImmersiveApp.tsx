@@ -29,6 +29,9 @@ import {
 } from "@/components/project/WorkspaceMenu";
 import { PersonalProgress } from "@/components/project/PersonalProgress";
 import { personalTasks } from "@/utils/personalProgress";
+const PersonalForest = lazy(
+  () => import("@/personal-forest-preview/ForestPreview"),
+);
 const WorldCanvas = lazy(() => import("@/scene/WorldCanvas"));
 
 export default function ImmersiveApp() {
@@ -225,7 +228,11 @@ export default function ImmersiveApp() {
     return (
       <div className="world-settings">
         <h2>留一点空间，看见我们的世界</h2>
-        <p>拖动旋转场景，滚轮或双指缩放。点选精灵认识队友。</p>
+        <p>
+          {personal
+            ? "拖动平移森林，鼠标靠近地块会柔和放大，点击查看任务记忆。"
+            : "拖动旋转场景，滚轮或双指缩放。点选精灵认识队友。"}
+        </p>
         <button
           className="secondary-button"
           onClick={() => setReset((n) => n + 1)}
@@ -255,10 +262,10 @@ export default function ImmersiveApp() {
           收起。触屏上轻点边缘入口即可展开。动画遵循系统的“减少动态效果”设置。
         </p>
         <p className="local-save">
-          {personal ? "我的城市" : project?.name}
+          {personal ? "GridTogether" : project?.name}
           <br />
           {personal
-            ? "个人城市"
+            ? "个人森林"
             : sceneConfig[project?.sceneTemplate || "treehouse"].name}{" "}
           · 当前任务 {progressOf(tasks).percent}%
         </p>
@@ -275,25 +282,35 @@ export default function ImmersiveApp() {
           </div>
         }
       >
-        <WorldCanvas
-          key={personal ? "personal" : project?.id}
-          personal={personal}
-          project={project}
-          data={data}
-          tasks={tasks}
-          reset={reset}
-          onSelect={(id) => {
-            setActive(id === "lin" ? "pet" : "team");
-            if (id !== "lin") setTeamTab("members");
-          }}
-        />
+        {personal ? (
+          <PersonalForest
+            embedded
+            workspaceRecords={data.forestMemories?.lin ?? []}
+            onRecordsChange={workspaceService.saveForestRecords}
+            onCreateTask={() => ui.setCreatingTask(true)}
+            reset={reset}
+          />
+        ) : (
+          <WorldCanvas
+            key={project?.id}
+            personal={personal}
+            project={project}
+            data={data}
+            tasks={tasks}
+            reset={reset}
+            onSelect={(id) => {
+              setActive(id === "lin" ? "pet" : "team");
+              if (id !== "lin") setTeamTab("members");
+            }}
+          />
+        )}
       </Suspense>
       <FloatingWorkspace
         active={active}
         onActive={setActive}
         blocked={!!ui.taskId || ui.creatingTask || createProject}
         personal={personal}
-        projectName={personal ? "我的城市" : project?.name || ""}
+        projectName={personal ? "GridTogether" : project?.name || ""}
       >
         {panel}
       </FloatingWorkspace>
@@ -303,11 +320,13 @@ export default function ImmersiveApp() {
             鼠标移到边缘，展开你的工具
             <br />
             <small>
-              {!personal && project?.sceneTemplate === "pond"
-                ? "拖动水面划水 · 拖动陆地旋转 · 点击精灵互动"
-                : !personal && project?.sceneTemplate === "dollhouse"
-                  ? "点击箱盖开合 · 上盖贴纸可拖动摆放"
-                  : "拖动旋转 · 滚轮缩放 · 点击精灵互动"}
+              {personal
+                ? "拖动平移 · 靠近放大 · 点击查看任务记忆"
+                : project?.sceneTemplate === "pond"
+                  ? "拖动水面划水 · 拖动陆地旋转 · 点击精灵互动"
+                  : !personal && project?.sceneTemplate === "dollhouse"
+                    ? "点击箱盖开合 · 上盖贴纸可拖动摆放"
+                    : "拖动旋转 · 滚轮缩放 · 点击精灵互动"}
             </small>
           </span>
           <button

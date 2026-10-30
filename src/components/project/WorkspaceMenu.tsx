@@ -80,10 +80,10 @@ export function WorkspaceMenu({
           aria-pressed={personal}
           onClick={onPersonal}
         >
-          <Buildings size={27} weight="duotone" />
+          <Tree size={27} weight="duotone" />
           <span>
-            <strong>我的城市</strong>
-            <small>汇总各团队中由我负责的任务</small>
+            <strong>个人森林</strong>
+            <small>收集各团队中由我完成的任务</small>
           </span>
           {personal && <Check size={17} />}
         </button>

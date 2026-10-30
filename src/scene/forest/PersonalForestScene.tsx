@@ -205,6 +205,7 @@ function Meter({
 }
 /** Reusable R3F contents only: the host owns Canvas, camera, records and persistence. */
 export function PersonalForestScene({
+  embedded = false,
   records,
   origin,
   center,
@@ -220,6 +221,7 @@ export function PersonalForestScene({
   onStats,
   introCancelled,
 }: {
+  embedded?: boolean;
   introCancelled: MutableRefObject<boolean>;
   records: ForestMemory[];
   origin: [number, number];
@@ -346,14 +348,14 @@ export function PersonalForestScene({
   lightTarget.updateMatrixWorld();
   return (
     <>
-      <color attach="background" args={["#f2f5ec"]} />
+      {!embedded && <color attach="background" args={["#f2f5ec"]} />}
       <ambientLight intensity={0.75} />
-      <hemisphereLight args={["#fffce9", "#90a68f", 1.45]} />
+      <hemisphereLight args={[embedded ? "#f5fffc" : "#fffce9", embedded ? "#a3c7be" : "#90a68f", 1.45]} />
       <directionalLight
         position={[cx - 6, 11, cz + 7]}
         target={lightTarget}
         intensity={2.4}
-        color="#fff4d9"
+        color={embedded ? "#fffaf2" : "#fff4d9"}
         castShadow
         shadow-mapSize={[1024, 1024]}
         shadow-camera-left={-11}
@@ -376,7 +378,7 @@ export function PersonalForestScene({
         receiveShadow
       >
         <planeGeometry args={[240, 240]} />
-        <meshStandardMaterial color="#eef2e6" roughness={1} />
+        {embedded ? <shadowMaterial color="#345e52" transparent opacity={0.13} /> : <meshStandardMaterial color="#eef2e6" roughness={1} />}
       </mesh>
       <ForestProximity
         records={records}

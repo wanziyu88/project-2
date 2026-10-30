@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import type { ProximityValues } from "../scene/forest/ForestProximity";
+import { useForestHoverSound } from "../scene/forest/useForestHoverSound";
 import { Canvas } from "@react-three/fiber";
 import {
   Tree,
@@ -93,8 +94,28 @@ function load() {
   }
 }
 const HOME: [number, number] = [0.5, 0.5];
-export default function ForestPreview() {
-  const [loaded] = useState(load),
+export default function ForestPreview({
+  embedded = false,
+  workspaceRecords = [],
+  onRecordsChange,
+  onCreateTask,
+  reset = 0,
+}: {
+  embedded?: boolean;
+  workspaceRecords?: ForestMemory[];
+  onRecordsChange?: (records: ForestMemory[]) => void;
+  onCreateTask?: () => void;
+  reset?: number;
+}) {
+  const [loaded] = useState(() =>
+      embedded
+        ? {
+            state: { records: [] as ForestMemory[], mode: "empty" as const },
+            warning: null,
+            writable: true,
+          }
+        : load(),
+    ),
     [saved, setSaved] = useState<PreviewState>(loaded.state);
   const [warning, setWarning] = useState(loaded.warning),
     [stress, setStress] = useState(false),
@@ -120,6 +141,10 @@ export default function ForestPreview() {
       type: "home",
       point: HOME,
     });
+  useForestHoverSound(
+    hoveredId,
+    view.mode === "overview" && !selectedId && !listOpen && !toolsOpen,
+  );
   const [stats, setStats] = useState<ForestStats>({
       fps: 0,
       calls: 0,
@@ -139,7 +164,26 @@ export default function ForestPreview() {
     () => (stress ? createForestFixtures(500) : []),
     [stress],
   );
-  const records = stress ? stressRecords : saved.records;
+  const records = embedded
+    ? workspaceRecords
+    : stress
+      ? stressRecords
+      : saved.records;
+  const currentState = embedded
+    ? { records: workspaceRecords, mode: "empty" as const }
+    : saved;
+  const previousRecords = useRef(records);
+  useEffect(() => {
+    if (embedded && records.length > previousRecords.current.length)
+      setBornId(records.at(-1)?.id ?? null);
+    previousRecords.current = records;
+  }, [records, embedded]);
+  useEffect(() => {
+    if (embedded) {
+      choose(null);
+      issue("home", HOME);
+    }
+  }, [reset]);
   const index = useMemo(() => indexMemories(records), [records]);
   const visible = useMemo(
     () =>
@@ -208,7 +252,7 @@ export default function ForestPreview() {
     setToolsOpen(false);
   };
   useEffect(() => {
-    if (loaded.writable)
+    if (!embedded && loaded.writable)
       try {
         savePreview(localStorage, loaded.state);
       } catch {
@@ -245,6 +289,15 @@ export default function ForestPreview() {
     return () => clearTimeout(t);
   }, [notice]);
   function commit(next: PreviewState) {
+    if (embedded) {
+      try {
+        onRecordsChange?.(next.records);
+        return true;
+      } catch (e) {
+        setWarning((e as Error).message);
+        return false;
+      }
+    }
     if (!loaded.writable) {
       setNotice("原预览存档无法读取，已保留原数据；本次不覆盖保存。");
       return false;
@@ -303,8 +356,8 @@ export default function ForestPreview() {
     if (!selected || stress) return;
     if (
       commit({
-        ...saved,
-        records: saved.records.map((r) =>
+        ...currentState,
+        records: currentState.records.map((r) =>
           r.id === selected.id
             ? { ...r, impact: draftImpact, visualVersion: 2 }
             : r,
@@ -323,7 +376,7 @@ export default function ForestPreview() {
         }
       : {};
   return (
-    <main className="forest-preview">
+    <div className={`forest-preview ${embedded ? "forest-embedded" : ""}`}>
       <div
         className="forest-canvas"
         ref={canvasHost}
@@ -352,7 +405,7 @@ export default function ForestPreview() {
             frameloop={pageVisible ? "always" : "demand"}
             gl={{
               antialias: true,
-              alpha: false,
+              alpha: embedded,
               powerPreference: "high-performance",
             }}
           >
@@ -368,6 +421,7 @@ export default function ForestPreview() {
               motion={motion}
             />
             <PersonalForestScene
+              embedded={embedded}
               key={sceneEpoch}
               records={visible}
               origin={view.origin}
@@ -387,18 +441,30 @@ export default function ForestPreview() {
           </Canvas>
         </ForestBoundary>
       </div>
-      <header className="forest-heading">
-        <div className="forest-brand">
-          <Tree size={18} weight="duotone" /> GRIDTOGETHER{" "}
-          <span>/ 个人空间</span>
-        </div>
-        <h1>
-          我的森林<span>。</span>
-        </h1>
-        <p>每一份完成，都在这里生长。</p>
-      </header>
+      {embedded ? (
+        <header className="forest-heading">
+          <div className="world-brand">
+            <strong>
+              GridTogether<span>.</span>
+            </strong>
+          </div>
+        </header>
+      ) : (
+        <header className="forest-heading">
+          <div className="forest-brand">
+            <Tree size={18} weight="duotone" /> GRIDTOGETHER{" "}
+            <span>/ 个人空间</span>
+          </div>
+          <h1>
+            我的森林<span>。</span>
+          </h1>
+          <p>每一份完成，都在这里生长。</p>
+        </header>
+      )}
       <div className="forest-top-actions">
-        <span className="forest-preview-label">独立场景预览</span>
+        {!embedded && (
+          <span className="forest-preview-label">独立场景预览</span>
+        )}
         <button
           className={`forest-record-button ${listOpen ? "active" : ""}`}
           aria-expanded={listOpen}
@@ -419,14 +485,15 @@ export default function ForestPreview() {
           <Tree size={32} weight="light" />
           <h2>森林，从第一份完成开始</h2>
           <p>完成一项任务，就会长出一块属于它的森林。</p>
-          <button onClick={add}>
-            试着留下第一份记忆 <ArrowRight size={16} />
+          <button onClick={embedded ? onCreateTask : add}>
+            {embedded ? "创建我的任务" : "试着留下第一份记忆"}{" "}
+            <ArrowRight size={16} />
           </button>
         </div>
       )}
       <div className="forest-place-label">
         <span className="forest-dot" />{" "}
-        {stress ? "性能验收森林" : "林小满的示例森林"}
+        {embedded ? "个人森林" : stress ? "性能验收森林" : "林小满的示例森林"}
         <span>
           {projects.length} 个项目 · {records.length} 份记忆
         </span>
@@ -452,18 +519,23 @@ export default function ForestPreview() {
           <ArrowUpRight size={18} />
           <span>定位最新</span>
         </button>
-        <i />
-        <button
-          aria-label="预览设置"
-          title="预览设置"
-          aria-expanded={toolsOpen}
-          onClick={() => {
-            setToolsOpen(!toolsOpen);
-            setListOpen(false);
-          }}
-        >
-          <SlidersHorizontal size={19} />
-        </button>
+        {!embedded && (
+          <>
+            {" "}
+            <i />
+            <button
+              aria-label="预览设置"
+              title="预览设置"
+              aria-expanded={toolsOpen}
+              onClick={() => {
+                setToolsOpen(!toolsOpen);
+                setListOpen(false);
+              }}
+            >
+              <SlidersHorizontal size={19} />
+            </button>
+          </>
+        )}
       </nav>
       <p className="forest-gesture-hint">
         <span>拖动平移</span>
@@ -683,7 +755,7 @@ export default function ForestPreview() {
           </p>
         </aside>
       )}
-      {toolsOpen && (
+      {!embedded && toolsOpen && (
         <aside className="forest-panel forest-tools" aria-label="独立预览设置">
           <div className="forest-panel-heading">
             <div>
@@ -760,6 +832,6 @@ export default function ForestPreview() {
       >
         {notice}
       </div>
-    </main>
+    </div>
   );
 }

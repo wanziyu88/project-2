@@ -1,3 +1,5 @@
+import { syncPersonalForest } from "@/utils/personalForest";
+import type { ForestMemory } from "@/scene/forest/forestState";
 import {
   advanceBoxHouse,
   migrateBoxHouse,
@@ -71,7 +73,17 @@ function load(): Workspace {
           ).stage;
         }
         const cityMigration = !value.personalScenes || value.schemaRevision < 3;
+        const forestMigration = !value.forestMemories;
+        if (forestMigration) {
+          try {
+            if (!localStorage.getItem("gridtogether-before-personal-forest"))
+              localStorage.setItem("gridtogether-before-personal-forest", raw);
+          } catch {
+            loadWarning = "森林迁移备份暂时无法保存，请先导出本地数据。";
+          }
+        }
         const migration =
+          forestMigration ||
           cityMigration ||
           !value.rewardedTaskIds ||
           value.schemaRevision < WORKSPACE_REVISION ||
@@ -239,10 +251,12 @@ function normalize(value: Workspace) {
       migrateCabin(project, value.tasks, value.members);
   ensureScenePresets(value);
   value.schemaRevision = WORKSPACE_REVISION;
+  syncPersonalForest(value);
   return value;
 }
 let data = load();
 function commit(next: Workspace) {
+  syncPersonalForest(next);
   try {
     localStorage.setItem(KEY, JSON.stringify(next));
   } catch {
@@ -266,6 +280,7 @@ function activity(
   });
 }
 function finishTask(next: Workspace, task: Task) {
+  task.completedAt ??= new Date().toISOString();
   const project = next.projects.find((p) => p.id === task.projectId)!;
   if (!validCompletion(task)) throw Error("请先提交有效成果，再完成任务。");
   if (next.rewardedTaskIds!.includes(task.id)) {
@@ -358,6 +373,23 @@ export function useWorkspace() {
 export const workspaceService = {
   getSnapshot: () => structuredClone(data),
   getLoadWarning: () => loadWarning,
+  saveForestRecords(records: ForestMemory[]) {
+    const before = data.forestMemories?.lin ?? [];
+    if (
+      records.length !== before.length ||
+      records.some(
+        (r, i) =>
+          r.id !== before[i].id || ![1, 2, 3, 4, 5].includes(r.impact ?? 3),
+      )
+    )
+      throw Error("森林记录无效。");
+    const next = structuredClone(data);
+    next.forestMemories!.lin = before.map((r, i) => ({
+      ...r,
+      impact: records[i].impact ?? 3,
+    }));
+    commit(next);
+  },
   saveTask(task: Task) {
     const next = structuredClone(data);
     if (!next.projects.some((p) => p.id === task.projectId))

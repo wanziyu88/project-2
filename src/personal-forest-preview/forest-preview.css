@@ -1,5 +1,4 @@
-/* All styles are scoped to this standalone document; the main app imports none. */
-:root {
+.forest-preview {
   font-family: "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
   color: #2c4237;
   background: #f2f5ec;
@@ -7,52 +6,52 @@
   text-rendering: optimizeLegibility;
   font-weight: 400;
 }
-* {
+.forest-preview * {
   box-sizing: border-box;
 }
-body {
+.forest-preview {
   margin: 0;
 }
-button,
-input,
-select {
+.forest-preview button,
+.forest-preview input,
+.forest-preview select {
   font: inherit;
 }
-button {
+.forest-preview button {
   color: inherit;
   cursor: pointer;
 }
-button:disabled {
+.forest-preview button:disabled {
   opacity: 0.4;
   cursor: not-allowed;
 }
-button:focus-visible,
-input:focus-visible,
-select:focus-visible,
-summary:focus-visible {
+.forest-preview button:focus-visible,
+.forest-preview input:focus-visible,
+.forest-preview select:focus-visible,
+.forest-preview summary:focus-visible {
   outline: 2px solid #00796f;
   outline-offset: 4px;
 }
-button {
+.forest-preview button {
   border: 0;
 }
-button svg {
+.forest-preview button svg {
   flex-shrink: 0;
 }
-button {
+.forest-preview button {
   transition:
     background 0.18s,
     color 0.18s,
     box-shadow 0.18s;
 }
-button:hover:not(:disabled) {
+.forest-preview button:hover:not(:disabled) {
   color: #00796f;
 }
-input,
-select {
+.forest-preview input,
+.forest-preview select {
   min-width: 0;
 }
-button:active:not(:disabled) {
+.forest-preview button:active:not(:disabled) {
   transform: translateY(1px);
 }
 .forest-preview {
@@ -891,3 +890,115 @@ button:active:not(:disabled) {
     max-height: 42dvh;
   }
 }
+
+.forest-embedded {
+  position: absolute;
+  inset: 0;
+}
+.forest-embedded .forest-heading {
+  top: 90px;
+  left: 24px;
+}
+.forest-embedded .forest-top-actions {
+  top: 86px;
+  right: 24px;
+}
+.forest-embedded .forest-dock {
+  bottom: 88px;
+}
+.forest-embedded .forest-gesture-hint {
+  bottom: 65px;
+}
+.forest-embedded .forest-task-card {
+  z-index: 8;
+}
+@media (max-width: 650px) {
+  .forest-embedded .forest-heading {
+    top: 82px;
+    left: 16px;
+  }
+  .forest-embedded .forest-heading .world-brand {
+    font-size: 18px;
+  }
+  .forest-embedded .forest-top-actions {
+    top: 82px;
+    right: 16px;
+  }
+  .forest-embedded .forest-place-label {
+    display: none;
+  }
+}
+
+/* Embedded forest shares the main world's palette; standalone preview keeps its own theme. */
+.forest-embedded {
+  font-family: inherit;
+  color: var(--text);
+  background: transparent;
+}
+.forest-embedded .forest-panel,
+.forest-embedded .forest-record-button,
+.forest-embedded .forest-dock {
+  background: #fffffffa;
+  border-color: var(--border);
+  box-shadow: var(--shadow);
+}
+.forest-embedded .forest-panel { border-radius: 20px; }
+.forest-embedded .forest-record-button { border-radius: 999px; }
+.forest-embedded .forest-dock { border-radius: 16px; }
+.forest-embedded .forest-dock button { border-radius: 10px; }
+.forest-embedded .forest-record-button.active,
+.forest-embedded .forest-record-button b,
+.forest-embedded .forest-dock button:hover,
+.forest-embedded .forest-icon-button:hover,
+.forest-embedded .forest-record-row:hover,
+.forest-embedded .forest-outcome-button {
+  background: var(--surface-alt);
+  color: var(--accent);
+}
+.forest-embedded :is(.forest-panel-heading, .forest-record-row, .forest-list-footer, .forest-task-meta, .forest-impact, .forest-outcome-button) {
+  border-color: var(--border);
+}
+.forest-embedded :is(.forest-place-label, .forest-card-tree, .forest-impact b, .forest-impact button, .forest-date-filter button) {
+  color: var(--accent);
+}
+.forest-embedded :is(.forest-heading p, .forest-place-label > span:last-child, .forest-gesture-hint, .forest-panel-heading small, .forest-panel-heading h2 span, .forest-icon-button, .forest-record-row small, .forest-record-row > svg, .forest-list-footer, .forest-card-top, .forest-card-tree small, .forest-task-meta p, .forest-task-meta p span, .forest-outcome, .forest-card-caption, .forest-muted, .forest-date-filter, .forest-impact p, .forest-empty p) {
+  color: var(--muted);
+}
+.forest-embedded :is(.forest-task-card h2, .forest-task-meta strong, .forest-card-tree > span, .forest-empty h2) {
+  color: var(--text);
+}
+.forest-embedded .forest-task-card h2,
+.forest-embedded .forest-empty h2 { font-family: inherit; }
+.forest-embedded .forest-dot,
+.forest-embedded .forest-dock i,
+.forest-embedded .forest-gesture-hint span + span:before { background: var(--border); }
+.forest-embedded .forest-dot { background: var(--accent); }
+.forest-embedded .forest-gesture-hint span + span:before { color: var(--border); background: transparent; }
+.forest-embedded .forest-filters :is(input, select) {
+  color: var(--text);
+  background: var(--surface-alt);
+  border-color: var(--border);
+  border-radius: 10px;
+}
+.forest-embedded .forest-filters input::placeholder { color: var(--muted); }
+.forest-embedded .forest-records { scrollbar-color: #b5dcd3 transparent; }
+.forest-embedded .forest-tree-symbol { background: #eafefc; color: var(--accent); }
+.forest-embedded .forest-tree-symbol.wetland { background: #e9f5fa; color: #467d91; }
+.forest-embedded .forest-tree-symbol.rock { background: #fbeef7; color: #99738d; }
+.forest-embedded .forest-impact-levels button { color: #233d2c; border-color: var(--border); }
+.forest-embedded .forest-impact-levels button:nth-child(n + 4) { color: white; }
+.forest-embedded .forest-impact .forest-impact-save {
+  background: var(--accent);
+  color: white;
+  border-radius: 999px;
+}
+.forest-embedded .forest-notice { background: #263b3aee; color: white; border-radius: 12px; }
+.forest-embedded .forest-empty { color: var(--accent); }
+.forest-embedded .forest-empty button,
+.forest-embedded .forest-error button {
+  background: var(--surface);
+  border-color: var(--border);
+  color: var(--accent);
+  border-radius: 999px;
+}
+.forest-embedded .forest-error { background: var(--bg); color: var(--muted); }

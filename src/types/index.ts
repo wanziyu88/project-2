@@ -42,6 +42,7 @@ export type Deliverable = {
   createdAt: string;
 };
 export type Task = {
+  completedAt?: string;
   id: string;
   projectId: string;
   title: string;
@@ -75,6 +76,10 @@ export type Activity = {
   createdAt: string;
 };
 export type Workspace = {
+  forestMemories?: Record<
+    string,
+    import("@/scene/forest/forestState").ForestMemory[]
+  >;
   rewardedTaskIds?: string[];
   personalScenes?: Record<string, { stage: number; completionSerial: number }>;
   companions?: Record<string, Companion>;
