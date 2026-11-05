@@ -1,191 +1,315 @@
-import { lazy, Suspense, useState } from "react";
-import {
-  Heart,
-  Cookie,
-  HandWaving,
-  Confetti,
-  LockSimple,
-  Check,
-} from "@phosphor-icons/react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { toast } from "sonner";
-import type { Accessory, Workspace } from "@/types";
+import type { Companion, Workspace } from "@/types";
 import { companionOf } from "@/utils/companion";
+import {
+  emptyCare,
+  levels,
+  localDay,
+  palette,
+  shapes,
+} from "@/utils/companionConfig";
 import { workspaceService } from "@/services/workspaceService";
 import { useCompanionUI, type PetAction } from "@/store/useCompanionUI";
+
 const PetPreview = lazy(() => import("@/scene/PetPreview"));
+const tabs = ["精灵养成", "名字与形态", "更换装扮"];
+let lastFeed = -Infinity;
+
+export function playPet(action: PetAction, own = true, memberId = "lin") {
+  try {
+    if (action === "pet" && own) workspaceService.petCompanion();
+    if (action === "feed") {
+      const now = performance.now();
+      if (now - lastFeed < 1150) return;
+      workspaceService.feedCompanion();
+      lastFeed = now;
+    }
+    useCompanionUI.getState().play(action, memberId);
+  } catch (error) {
+    toast.error((error as Error).message);
+  }
+}
+
 export function CompanionPanel({
   data,
   active,
-  engineer = false,
+  onPersonal,
+  onDirty,
+  onMessages,
 }: {
   data: Workspace;
   active: boolean;
-  engineer?: boolean;
+  onPersonal?: () => void;
+  onDirty?: (value: boolean) => void;
+  onMessages?: () => void;
 }) {
   const pet = companionOf(
     data,
-    data.members.find((m) => m.id === "lin")!,
+    data.members.find((member) => member.id === "lin")!,
   );
-  const [name, setName] = useState(pet.name),
-    [color, setColor] = useState(pet.color),
-    [accessory, setAccessory] = useState<Accessory>(pet.accessory),
-    [message, setMessage] = useState("轻轻打个招呼吧，精灵一直在这里。");
-  const count = pet.completedTaskIds.length,
-    play = useCompanionUI((s) => s.play);
-  function interact(action: PetAction) {
+  const [tab, setTab] = useState(0);
+  const [draft, setDraft] = useState<Partial<Companion>>({});
+  const [quantity, setQuantity] = useState(1);
+  const [confirmFood, setConfirmFood] = useState(false);
+  const preview = { ...pet, ...draft };
+  const care = data.petCare ?? emptyCare();
+  const level = levels.filter((value) => value <= care.xp).length - 1;
+  const today = care.day === localDay();
+  const editing = Object.keys(draft).length > 0;
+  useEffect(() => {
+    onDirty?.(active && editing);
+  }, [active, editing, onDirty]);
+  useEffect(() => {
+    if (!active) {
+      setDraft({});
+      setConfirmFood(false);
+    }
+  }, [active]);
+  const feedRemaining = today ? 2 - care.feeds : 2;
+
+  function save() {
     try {
-      if (action === "pet") workspaceService.petCompanion();
-      play(action);
-      setMessage(
-        {
-          pet: "好喜欢这样陪着你！已解锁挥手动作。",
-          feed: "收到一份小点心，谢谢你。",
-          wave: "嗨，今天也一起加油！",
-          celebrate: "每一份努力，都值得庆祝。",
-        }[action],
-      );
-    } catch (e) {
-      toast.error((e as Error).message);
+      const { name, color, shape, accessory } = preview;
+      workspaceService.saveCompanion("lin", { name, color, shape, accessory });
+      setDraft({});
+      toast.success("精灵外观已保存");
+    } catch (error) {
+      toast.error((error as Error).message);
     }
   }
+
+  if (onPersonal)
+    return (
+      <div className="pet-panel">
+        <strong>{pet.name}</strong>
+        <button className="primary-button" onClick={onPersonal}>
+          回个人森林管理精灵
+        </button>
+        <button className="ghost-button" onClick={onMessages}>
+          团队留言
+        </button>
+      </div>
+    );
+
   return (
     <div className="pet-panel">
-      {active && (
-        <Suspense fallback={<div className="pet-preview">正在唤醒精灵…</div>}>
-          <PetPreview
-            pet={{ ...pet, name, color, accessory }}
-            active={active}
-            engineer={engineer}
-          />
-        </Suspense>
-      )}
-      <div className="pet-caption">
-        <strong>{name || pet.name}</strong>
-        <span>林小满的陪伴精灵</span>
-      </div>
-      <p className="pet-message" role="status">
-        {message}
-      </p>
-      <div className="pet-actions">
-        {(
-          [
-            { action: "pet", label: "抚摸", Icon: Heart, locked: false },
-            { action: "feed", label: "喂食", Icon: Cookie, locked: false },
-            {
-              action: "wave",
-              label: "挥手",
-              Icon: HandWaving,
-              locked: !pet.petted,
-            },
-            {
-              action: "celebrate",
-              label: "庆祝",
-              Icon: Confetti,
-              locked: count < 6,
-            },
-          ] as const
-        ).map(({ action, label, Icon, locked }) => (
+      <div className="segmented" aria-label="精灵管理">
+        {tabs.map((label, index) => (
           <button
-            key={action}
-            disabled={locked}
-            title={
-              locked
-                ? action === "wave"
-                  ? "首次抚摸后解锁"
-                  : "提交 6 项不同任务成果后解锁"
-                : label
-            }
-            onClick={() => interact(action)}
+            key={label}
+            className={tab === index ? "selected" : ""}
+            aria-pressed={tab === index}
+            onClick={() => {
+              if (editing && !window.confirm("放弃未保存的更改？")) return;
+              setDraft({});
+              setTab(index);
+            }}
           >
-            <Icon size={22} />
-            <span>{label}</span>
-            {locked && <LockSimple size={12} />}
+            {label}
           </button>
         ))}
       </div>
-      <form
-        className="form-body pet-customize"
-        onSubmit={(e) => {
-          e.preventDefault();
-          try {
-            workspaceService.saveCompanion("lin", { name, color, accessory });
-            toast.success("精灵装扮已保存");
-          } catch (e) {
-            toast.error((e as Error).message);
-          }
-        }}
-      >
-        <label>
-          精灵昵称
-          <input
-            maxLength={16}
-            required
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-          />
-        </label>
-        <fieldset>
-          <legend>身体颜色</legend>
-          <div className="swatches">
-            {["#4fd2c5", "#9fe2db", "#f19fcf", "#b5bce4", "#edc789"].map(
-              (c) => (
-                <button
-                  type="button"
-                  key={c}
-                  aria-label={`精灵颜色 ${c}`}
-                  aria-pressed={color === c}
-                  style={{ background: c }}
-                  onClick={() => setColor(c)}
-                >
-                  {color === c && <Check size={18} />}
-                </button>
-              ),
-            )}
-          </div>
-        </fieldset>
-        <fieldset>
-          <legend>小小配件</legend>
-          {engineer && (
-            <p className="form-help">
-              在个人城市戴工程帽，以下配件会在团队场景中使用。
-            </p>
-          )}
-          <div className="accessory-options">
-            {(
-              [
-                { id: "hat", label: "魔法帽" },
-                { id: "ears", label: "猫耳" },
-                { id: "halo", label: "光环" },
-              ] as const
-            ).map((a) => (
-              <button
-                type="button"
-                key={a.id}
-                disabled={a.id === "halo" && count < 3}
-                aria-pressed={accessory === a.id}
-                className={accessory === a.id ? "selected" : ""}
-                onClick={() => setAccessory(a.id)}
-              >
-                {a.label}
-                {a.id === "halo" && count < 3 && <LockSimple size={13} />}
-              </button>
-            ))}
-          </div>
-        </fieldset>
-        <button className="primary-button" type="submit">
-          保存装扮
-        </button>
-      </form>
-      <div className="pet-growth">
-        <h2>一起成长</h2>
-        <p>已留下 {count} 项不同任务的成果</p>
-        <ul>
-          <li>{pet.petted ? "已解锁" : "首次抚摸"} · 挥手</li>
-          <li>{count >= 3 ? "已解锁" : `${count} / 3 项成果`} · 天使光环</li>
-          <li>{count >= 6 ? "已解锁" : `${count} / 6 项成果`} · 庆祝动作</li>
-        </ul>
-        <p>随时来玩，不签到，也不会因离开而掉级。</p>
+      {active && (
+        <div className="pet-preview-hit" onDoubleClick={() => playPet("pet")}>
+          <Suspense fallback={<p>正在唤醒精灵…</p>}>
+            <PetPreview pet={preview} active={active} />
+          </Suspense>
+        </div>
+      )}
+      <div className="pet-caption">
+        <strong>{preview.name}</strong>
+        <span>林小满的陪伴精灵</span>
       </div>
+      {tab === 0 && (
+        <section className="pet-care">
+          <strong>
+            Lv{level + 1} · {["初识", "熟悉", "亲近", "默契", "相伴"][level]}
+          </strong>
+          <progress
+            max={levels[level + 1] ?? 200}
+            value={care.xp}
+            aria-label="亲密度"
+          />
+          <p>
+            亲密度 {care.xp} ·{" "}
+            {level === 4
+              ? "已满级"
+              : `距下一级还差 ${levels[level + 1] - care.xp}`}
+          </p>
+          <p>
+            积分 {care.points} · 点心 {care.food} 份
+          </p>
+          <p>
+            {today && care.pets
+              ? "今天已获得抚摸奖励"
+              : "今天首次抚摸可得 5 亲密度"}{" "}
+            · 可喂食 {feedRemaining} 次
+          </p>
+          <div className="pet-actions">
+            <button onClick={() => playPet("pet")}>抚摸</button>
+            <button
+              disabled={!care.food || !feedRemaining || level === 4}
+              onClick={() => playPet("feed")}
+            >
+              喂食
+            </button>
+            <button disabled={!pet.petted} onClick={() => playPet("wave")}>
+              挥手
+            </button>
+            <button
+              disabled={pet.completedTaskIds.length < 6}
+              onClick={() => playPet("celebrate")}
+            >
+              庆祝
+            </button>
+          </div>
+          <label>
+            兑换点心{" "}
+            <select
+              value={quantity}
+              onChange={(event) => {
+                setQuantity(Number(event.target.value));
+                setConfirmFood(false);
+              }}
+            >
+              {[1, 2, 3, 4, 5].map((n) => (
+                <option key={n} value={n}>
+                  {n} 份
+                </option>
+              ))}
+            </select>
+          </label>
+          <button
+            className="primary-button"
+            disabled={care.points < quantity * 10}
+            onClick={() => {
+              if (!confirmFood) {
+                setConfirmFood(true);
+                return;
+              }
+              try {
+                workspaceService.redeemFood(quantity);
+                setConfirmFood(false);
+              } catch (error) {
+                toast.error((error as Error).message);
+              }
+            }}
+          >
+            {confirmFood
+              ? `确认花费 ${quantity * 10} 积分`
+              : `兑换 · ${quantity * 10} 积分`}
+          </button>
+          {confirmFood && (
+            <button onClick={() => setConfirmFood(false)}>取消</button>
+          )}
+          <small>
+            每累计 10 分钟有效使用时间获得 5 积分，每日最多 30 积分。
+          </small>
+        </section>
+      )}
+      {tab !== 0 && (
+        <form
+          className="form-body pet-customize"
+          onSubmit={(event) => {
+            event.preventDefault();
+            save();
+          }}
+        >
+          {tab === 1 ? (
+            <>
+              <label>
+                精灵昵称
+                <input
+                  required
+                  maxLength={16}
+                  value={preview.name}
+                  onChange={(event) =>
+                    setDraft({ ...draft, name: event.target.value })
+                  }
+                />
+              </label>
+              <fieldset>
+                <legend>形态</legend>
+                <div className="pet-shapes">
+                  {shapes.map(([id, label]) => (
+                    <button
+                      key={id}
+                      type="button"
+                      aria-pressed={(preview.shape ?? "round") === id}
+                      onClick={() => setDraft({ ...draft, shape: id })}
+                    >
+                      <i
+                        aria-hidden="true"
+                        className={`pet-shape-icon shape-${id}`}
+                      />
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </fieldset>
+              <fieldset>
+                <legend>身体颜色</legend>
+                <div className="swatches">
+                  {palette.map(([label, color]) => (
+                    <button
+                      key={color}
+                      type="button"
+                      aria-label={label}
+                      aria-pressed={preview.color.toLowerCase() === color}
+                      title={label}
+                      style={{ background: color }}
+                      onClick={() => setDraft({ ...draft, color })}
+                    >
+                      {preview.color.toLowerCase() === color && "✓"}
+                    </button>
+                  ))}
+                </div>
+                {!palette.some(
+                  ([, color]) => color === preview.color.toLowerCase(),
+                ) && <small>当前自定义色</small>}
+              </fieldset>
+            </>
+          ) : (
+            <fieldset>
+              <legend>小小配件</legend>
+              <div className="accessory-options">
+                {(
+                  [
+                    ["none", "无配件"],
+                    ["hat", "魔法帽"],
+                    ["ears", "猫耳"],
+                    ["halo", "光环"],
+                  ] as const
+                ).map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-pressed={preview.accessory === id}
+                    className={preview.accessory === id ? "selected" : ""}
+                    disabled={id === "halo" && pet.completedTaskIds.length < 3}
+                    onClick={() => setDraft({ ...draft, accessory: id })}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <small>提交 3 项不同任务的成果后解锁光环。</small>
+            </fieldset>
+          )}
+          <button
+            className="primary-button"
+            disabled={!editing || !preview.name.trim()}
+          >
+            {tab === 1 ? "保存外观" : "保存装扮"}
+          </button>
+          {editing && (
+            <button type="button" onClick={() => setDraft({})}>
+              取消更改
+            </button>
+          )}
+        </form>
+      )}
     </div>
   );
 }

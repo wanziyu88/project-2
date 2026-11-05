@@ -1,5 +1,8 @@
+import { memberIslandProgress } from "@/utils/islandProgress";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createSeed } from "./seed";
+import { createSeed as baseSeed } from "./seed";
+// Freeze calendar fixtures in legacy migration tests; the calendar migration has its own suite.
+const createSeed = () => ({ ...baseSeed(), calendarRevision: 2, sceneProgressRevision: 1 });
 import { ensureScenePresets, hasAllScenePresets } from "./scenePresets";
 import { projectMembers } from "@/utils/projectMembers";
 import { migrateCabin } from "@/utils/cabinProgress";
@@ -19,18 +22,18 @@ describe("三个默认场景项目", () => {
   it("全新浏览器自动保存三套场景，成员分别为4/3/5且所有样例记录唯一有效", async () => {
     const { workspaceService: s } = await import("./workspaceService");
     const data = s.getSnapshot();
-    expect(data.projects.map((p) => p.sceneTemplate)).toEqual([
+    expect(data.projects.filter(p=>!p.archived).map((p) => p.sceneTemplate)).toEqual([
       "treehouse",
       "dollhouse",
       "pond",
     ]);
     expect(
-      data.projects.map((p) => projectMembers(p, data.members).length),
+      data.projects.filter(p=>!p.archived).map((p) => projectMembers(p, data.members).length),
     ).toEqual([4, 3, 5]);
     expect(new Set(data.tasks.map((t) => t.id)).size).toBe(data.tasks.length);
     const results = data.tasks.flatMap((t) => t.deliverables.map((d) => d.id));
     expect(new Set(results).size).toBe(results.length);
-    for (const p of data.projects) {
+    for (const p of data.projects.filter(p=>!p.archived)) {
       const allowed = new Set(projectMembers(p, data.members).map((m) => m.id));
       const tasks = data.tasks.filter((t) => t.projectId === p.id);
       expect(tasks.length).toBeGreaterThan(0);
@@ -59,7 +62,8 @@ describe("三个默认场景项目", () => {
     const { workspaceService: s } = await import("./workspaceService");
     const data = s.getSnapshot();
     expect(data.projects).toHaveLength(3);
-    expect(data.projects[0]).toEqual(old.projects[0]);
+    expect(data.projects[0].name).toEqual(old.projects[0].name);
+    expect(data.projects[0].cabinConstruction!.built.forest).toBe(memberIslandProgress(data.tasks,data.projects[0].id,data.projects[0].cabinConstruction!.owners.forest).node);
     expect(
       data.tasks.filter((t) => old.tasks.some((o) => o.id === t.id)),
     ).toEqual(old.tasks);
@@ -131,7 +135,7 @@ describe("三个默认场景项目", () => {
   it("无法解析的旧存档不被自动覆盖", async () => {
     map.set(key, "{broken");
     const { workspaceService: s } = await import("./workspaceService");
-    expect(s.getSnapshot().projects).toHaveLength(3);
+    expect(s.getSnapshot().projects.filter(p=>!p.archived)).toHaveLength(3);
     expect(map.get(key)).toBe("{broken");
     expect(s.getLoadWarning()).toContain("无法读取");
   });

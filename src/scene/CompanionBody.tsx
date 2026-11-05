@@ -1,5 +1,11 @@
 import { useEffect, useMemo } from "react";
-import { Color, SphereGeometry, Float32BufferAttribute } from "three";
+import {
+  Color,
+  SphereGeometry,
+  DataTexture,
+  RedFormat,
+  NearestFilter,
+} from "three";
 import type { Companion } from "@/types";
 export function CompanionBody({
   pet,
@@ -9,30 +15,107 @@ export function CompanionBody({
   engineer?: boolean;
 }) {
   const geometry = useMemo(() => {
-    const g = new SphereGeometry(0.24, 24, 24),
-      pos = g.attributes.position;
-    const bottom = new Color(pet.color),
-      top = new Color("#ffffff"),
-      colors = [];
-    for (let i = 0; i < pos.count; i++) {
-      const c = bottom
-        .clone()
-        .lerp(top, Math.max(0, (pos.getY(i) + 0.24) / 0.48) * 0.55);
-      colors.push(c.r, c.g, c.b);
+    const g = new SphereGeometry(0.24, 40, 24);
+    const positions = g.attributes.position;
+    for (let i = 0; i < positions.count; i++) {
+      const x = positions.getX(i),
+        y = positions.getY(i),
+        z = positions.getZ(i);
+      const angle = Math.atan2(y, x);
+      const radius = Math.hypot(x, y);
+      const polygon = (sides: number) => {
+        const sector = (2 * Math.PI) / sides;
+        const a = ((angle - Math.PI / 2 + Math.PI * 4) % sector) - sector / 2;
+        return 0.28 + (0.72 * Math.cos(sector / 2)) / Math.cos(a);
+      };
+      let sx = 1,
+        sy = 1,
+        depth = 0.82,
+        xShift = 0;
+      switch (pet.shape) {
+        case "pebble":
+          sx = 1.08 + (0.08 * y) / 0.24;
+          sy = 0.86;
+          depth = 0.78;
+          break;
+        case "square":
+          sx = sy = Math.pow(
+            Math.abs(Math.cos(angle)) ** 4 + Math.abs(Math.sin(angle)) ** 4,
+            -0.25,
+          );
+          depth = 0.74;
+          break;
+        case "capsule":
+          sx = sy = depth = 0.7;
+          xShift = 0.156 * Math.tanh((14 * x) / 0.24);
+          break;
+        case "triangle":
+          sx = polygon(3) * 1.15;
+          sy = polygon(3) * 1.1;
+          depth = 0.72;
+          break;
+        case "hexagon":
+          sx = polygon(6) * 1.05;
+          sy = polygon(6);
+          depth = 0.72;
+          break;
+        case "cloud":
+          sx = sy = 1.04 + (0.07 * Math.cos(5 * angle + 0.45) * radius) / 0.24;
+          depth = 0.78;
+          break;
+        case "drop":
+          sx = 0.92 - (0.4 * y) / 0.24;
+          sy = 1.12;
+          depth = 0.76;
+          break;
+      }
+      positions.setXYZ(i, x * sx + xShift, y * sy, z * depth);
     }
-    g.setAttribute("color", new Float32BufferAttribute(colors, 3));
+    g.computeVertexNormals();
+    g.computeBoundingBox();
     return g;
-  }, [pet.color]);
+  }, [pet.shape]);
+  const [bottom, top] = [
+    geometry.boundingBox!.min.y,
+    geometry.boundingBox!.max.y,
+  ];
+  const gradient = useMemo(() => {
+    const texture = new DataTexture(
+      new Uint8Array([209, 235, 255]),
+      3,
+      1,
+      RedFormat,
+    );
+    texture.minFilter = texture.magFilter = NearestFilter;
+    texture.needsUpdate = true;
+    return texture;
+  }, []);
   useEffect(() => () => geometry.dispose(), [geometry]);
+  useEffect(() => () => gradient.dispose(), [gradient]);
+  const lightEyes = new Color(pet.color).getHSL({ h: 0, s: 0, l: 0 }).l > 0.72;
   return (
-    <>
+    <group position={[0, -bottom - 0.24, 0]}>
       <mesh geometry={geometry} castShadow>
-        <meshStandardMaterial vertexColors roughness={0.3} />
+        <meshToonMaterial color={pet.color} gradientMap={gradient} />
       </mesh>
       {[-0.085, 0.085].map((x) => (
-        <mesh key={x} position={[x, 0.045, 0.212]}>
+        <mesh
+          key={x}
+          position={[
+            x * 0.86,
+            Math.min(0.045, top * 0.24),
+            pet.shape === "round" || !pet.shape ? 0.185 : 0.167,
+          ]}
+          scale={[0.78, 1.1, 0.4]}
+        >
           <sphereGeometry args={[0.047, 16, 12]} />
           <meshBasicMaterial color="white" />
+          {lightEyes && (
+            <mesh position={[0, 0, -0.012]} scale={1.1}>
+              <sphereGeometry args={[0.047, 16, 12]} />
+              <meshBasicMaterial color="#81958c" />
+            </mesh>
+          )}
         </mesh>
       ))}
       {engineer && (
@@ -54,7 +137,7 @@ export function CompanionBody({
         </group>
       )}
       {!engineer && pet.accessory === "hat" && (
-        <mesh position={[0, 0.3, 0]} rotation={[0, 0, 0.2]} castShadow>
+        <mesh position={[0, top + 0.09, 0]} rotation={[0, 0, 0.2]} castShadow>
           <coneGeometry args={[0.18, 0.34, 16]} />
           <meshStandardMaterial color={pet.color} />
         </mesh>
@@ -64,7 +147,7 @@ export function CompanionBody({
         [-0.14, 0.14].map((x) => (
           <mesh
             key={x}
-            position={[x, 0.23, 0]}
+            position={[x, top - 0.01, 0]}
             rotation={[0, 0, -x]}
             castShadow
           >
@@ -73,7 +156,7 @@ export function CompanionBody({
           </mesh>
         ))}
       {!engineer && pet.accessory === "halo" && (
-        <mesh position={[0, 0.38, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <mesh position={[0, top + 0.14, 0]} rotation={[Math.PI / 2, 0, 0]}>
           <torusGeometry args={[0.19, 0.025, 8, 32]} />
           <meshStandardMaterial
             color="#f4d28e"
@@ -82,6 +165,6 @@ export function CompanionBody({
           />
         </mesh>
       )}
-    </>
+    </group>
   );
 }

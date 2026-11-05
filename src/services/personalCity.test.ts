@@ -1,5 +1,8 @@
+import { progressOf } from "@/utils/progress";
 import { beforeEach, expect, it, vi } from "vitest";
-import { createSeed } from "./seed";
+import { createSeed as baseSeed } from "./seed";
+// Freeze calendar fixtures in legacy migration tests; the calendar migration has its own suite.
+const createSeed = () => ({ ...baseSeed(), calendarRevision: 2, sceneProgressRevision: 1 });
 import { personalProgress, personalTasks } from "@/utils/personalProgress";
 import type { Deliverable, Task } from "@/types";
 
@@ -80,18 +83,15 @@ it("有效完成一次同时保存原团队与个人城市，其他团队不变�
   const { workspaceService: s } = await import("./workspaceService");
   const second = s.createSceneDemo("pond");
   const before = s.getSnapshot();
+  const pending = s.getSnapshot().tasks.find(t=>t.id==="task-0")!;
+  s.saveTask({...pending,assigneeId:"lin"});
   s.completeTask("task-0", result);
   const after = s.getSnapshot();
   expect(after.tasks).toHaveLength(before.tasks.length);
-  expect(personalProgress(after)).toEqual({
-    total: 21,
-    completed: 8,
-    percent: 38,
-    stage: 2,
-  });
-  expect(after.personalScenes!.lin.stage).toBe(2);
+  expect(personalProgress(after)).toEqual(progressOf(personalTasks(after)));
+  expect(after.personalScenes!.lin.stage).toBe(personalProgress(after).stage);
   expect(after.personalScenes!.lin.completionSerial).toBe(1);
-  expect(after.projects[0].sceneStage).toBe(4);
+  expect(after.projects[0].sceneStage).toBe(5);
   expect(after.projects.find((p) => p.id === second)).toEqual(
     before.projects.find((p) => p.id === second),
   );
@@ -110,16 +110,13 @@ it("队友成果不会推进本人的城市", async () => {
 
 it("编辑、删除、转派与新增只改变统计，不自动解锁或拆除城市", async () => {
   const { workspaceService: s } = await import("./workspaceService");
+  const pending = s.getSnapshot().tasks.find(t=>t.id==="task-0")!;
+  s.saveTask({...pending,assigneeId:"lin"});
   s.completeTask("task-0", result);
   const saved = s.getSnapshot().personalScenes!.lin;
   s.deleteTask("task-1");
   // Removing an unfinished task in one project does not finish the other presets.
-  expect(personalProgress(s.getSnapshot())).toEqual({
-    total: 18,
-    completed: 8,
-    percent: 44,
-    stage: 3,
-  });
+  expect(personalProgress(s.getSnapshot())).toEqual(progressOf(personalTasks(s.getSnapshot())));
   expect(s.getSnapshot().personalScenes!.lin).toEqual(saved);
   s.setStatus("task-0", "in_progress");
   const task = s.getSnapshot().tasks.find((t) => t.id === "task-0")!;

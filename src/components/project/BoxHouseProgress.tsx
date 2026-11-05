@@ -83,11 +83,11 @@ export function BoxHouseProgress({
                     ? progress.node > built[module.id]
                       ? `任务比例已达标，下次有效成果提交后继续建设：${stageDescriptions[module.id][NODES.indexOf(progress.node)]}`
                       : `达到 ${next * 100}%：${stageDescriptions[module.id][index + 1]}`
-                    : "该模块已建成，成果会一直保留。"}
+                    : "该模块当前已完成，任务变化后按比例同步建设节点。"}
               </small>
               {progress.node < built[module.id] && (
                 <small className="island-history-note">
-                  当前任务范围已变化，已建成形态继续保留。
+                  当前建设节点随任务范围同步更新。
                 </small>
               )}
             </article>

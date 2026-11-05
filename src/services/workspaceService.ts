@@ -1,3 +1,7 @@
+import {
+  migrateConstruction,
+  syncConstruction,
+} from "@/utils/syncConstruction";
 import { syncPersonalForest } from "@/utils/personalForest";
 import type { ForestMemory } from "@/scene/forest/forestState";
 import {
@@ -19,9 +23,11 @@ import type {
   Companion,
   SceneTemplate,
 } from "@/types";
+import { migrateCalendar } from "./calendarMigration";
 import { createSeed } from "./seed";
 import { progressOf } from "@/utils/progress";
 import { sceneConfig } from "@/scene/sceneConfig";
+import { emptyCare, localDay, presets, shapes, threadKey } from "@/utils/companionConfig";
 import { companionOf } from "@/utils/companion";
 import { personalProgress } from "@/utils/personalProgress";
 import {
@@ -66,7 +72,9 @@ function load(): Workspace {
               "旧数据已保留并载入，但浏览器空间不足，无法另存迁移备份。请先导出本地数据。";
           }
         }
-        for (const project of value.projects) {
+        for (const project of value.projects.filter(
+          (p: Project) => !p.archived,
+        )) {
           project.sceneTemplate ??= "treehouse";
           project.sceneStage ??= progressOf(
             value.tasks.filter((t: Task) => t.projectId === project.id),
@@ -83,10 +91,12 @@ function load(): Workspace {
           }
         }
         const migration =
+          value.sceneProgressRevision !== 1 ||
+          value.calendarRevision !== 2 ||
           forestMigration ||
           cityMigration ||
           !value.rewardedTaskIds ||
-          value.schemaRevision < WORKSPACE_REVISION ||
+          value.schemaRevision < WORKSPACE_REVISION || !value.petRevision ||
           !hasAllScenePresets(value) ||
           value.projects.some(
             (p: Project) =>
@@ -170,6 +180,23 @@ function load(): Workspace {
               "原数据已载入，但无法保存体验项目补齐前的备份，请导出本地数据。";
           }
         }
+        if (value.calendarRevision !== 2) {
+          try {
+            localStorage.setItem("gridtogether-before-calendar", raw);
+          } catch {
+            loadWarning = "日历升级备份未能保存，原存档已保留。";
+          }
+        }
+        if (value.sceneProgressRevision !== 1) {
+          try {
+            localStorage.setItem(
+              "gridtogether-before-scene-progress-sync",
+              raw,
+            );
+          } catch {
+            loadWarning = "场景进度修复备份暂未保存，原数据仍可使用。";
+          }
+        }
         const normalized = normalize(value);
         if (migration) {
           try {
@@ -198,6 +225,17 @@ function load(): Workspace {
   return initial;
 }
 function normalize(value: Workspace) {
+  const freshPet = !value.companions;
+  if (!value.petRevision && !freshPet) {
+    try {
+      const raw = localStorage.getItem(KEY);
+      if (raw && !localStorage.getItem(KEY + "-before-pets"))
+        localStorage.setItem(KEY + "-before-pets", raw);
+    } catch { /* Keep loading the original workspace. */ }
+  }
+  value.petRevision = 1;
+  value.petCare ??= { ...emptyCare(), ...(freshPet ? { points: 10, food: 1 } : {}) };
+  value.petThreads ??= {};
   if (new Set(value.members.map((m) => m.id)).size < 5) {
     const candidates = [FIFTH_MEMBER, ...createSeed().members];
     for (const member of candidates) {
@@ -206,7 +244,8 @@ function normalize(value: Workspace) {
         value.members.push(structuredClone(member));
     }
   }
-  for (const project of value.projects) project.sceneTemplate ??= "treehouse";
+  for (const project of value.projects.filter((p: Project) => !p.archived))
+    project.sceneTemplate ??= "treehouse";
   value.companions ??= {};
   value.personalScenes ??= {};
   for (const member of value.members) {
@@ -222,7 +261,7 @@ function normalize(value: Workspace) {
       ...Object.values(value.companions).flatMap((p) => p.completedTaskIds),
     ]),
   ];
-  for (const project of value.projects) {
+  for (const project of value.projects.filter((p: Project) => !p.archived)) {
     if (project.sceneTemplate !== "pond") continue;
     const saved = project.islandConstruction;
     const validOwners = hasValidIslandConstruction(project, value.members);
@@ -243,20 +282,59 @@ function normalize(value: Workspace) {
     !loadWarning
   )
     loadWarning = "场景已升级为椰风屿，按成员现有成果生成建设状态。";
-  for (const project of value.projects)
+  for (const project of value.projects.filter((p: Project) => !p.archived))
     if (project.sceneTemplate === "dollhouse")
       migrateBoxHouse(project, value.tasks, value.members);
-  for (const project of value.projects)
+  for (const project of value.projects.filter((p: Project) => !p.archived))
     if (project.sceneTemplate === "treehouse")
       migrateCabin(project, value.tasks, value.members);
   ensureScenePresets(value);
+  for (const member of value.members) {
+    const pet = value.companions[member.id];
+    if (!shapes.some(([id]) => id === pet.shape))
+      pet.shape = pet.shape == null ? presets[member.id]?.[0] ?? "round" : "round";
+  }
+  for (const project of value.projects.filter((item) =>
+    !item.archived && (item.id === "sprout" || /^demo-(treehouse|dollhouse|pond)(?:-\d+)?$/.test(item.id)),
+  )) {
+    const peer = projectMembers(project, value.members).find((member) => member.id !== "lin");
+    if (!peer) continue;
+    value.petThreads[threadKey(project.id, peer.id)] ??= {
+      read: 1,
+      messages: [
+        { id: "hello", from: "lin", text: "今天也一起把小世界建好吧。", at: "2026-11-05T01:00:00Z" },
+        { id: "reply", from: peer.id, text: "好呀！有空来看看我负责的地方。", at: "2026-11-05T01:05:00Z" },
+      ],
+    };
+  }
+  migrateCalendar(value);
+  migrateConstruction(value);
   value.schemaRevision = WORKSPACE_REVISION;
   syncPersonalForest(value);
   return value;
 }
+function careFor(next: Workspace) {
+  const care = (next.petCare ??= emptyCare());
+  const day = localDay();
+  if (day > care.day) Object.assign(care, { day, seconds: 0, pets: 0, feeds: 0 });
+  return care;
+}
+
 let data = load();
-function commit(next: Workspace) {
-  syncPersonalForest(next);
+if (typeof window !== "undefined") window.addEventListener("storage", (event) => {
+  if (event.key !== KEY || !event.newValue) return;
+  try {
+    const next = JSON.parse(event.newValue) as Workspace;
+    if (next.version !== 1 || !Array.isArray(next.projects)) return;
+    data = next;
+    listeners.forEach((listener) => listener());
+  } catch { /* Keep the current readable snapshot. */ }
+});
+function commit(next: Workspace, sync = true) {
+  if (sync) {
+    syncConstruction(next);
+    syncPersonalForest(next);
+  }
   try {
     localStorage.setItem(KEY, JSON.stringify(next));
   } catch {
@@ -391,6 +469,12 @@ export const workspaceService = {
     commit(next);
   },
   saveTask(task: Task) {
+    if (
+      task.scheduleStart &&
+      task.scheduleEnd &&
+      task.scheduleEnd < task.scheduleStart
+    )
+      throw Error("日程结束不能早于开始日期");
     const next = structuredClone(data);
     if (!next.projects.some((p) => p.id === task.projectId))
       throw Error("请选择任务所属项目。");
@@ -545,7 +629,7 @@ export const workspaceService = {
   },
   saveCompanion(
     memberId: string,
-    changes: Pick<Companion, "name" | "color" | "accessory">,
+    changes: Pick<Companion, "name" | "color" | "accessory" | "shape">,
   ) {
     if (memberId !== "lin") throw Error("只能编辑自己的精灵。");
     if (!changes.name.trim() || changes.name.trim().length > 16)
@@ -553,17 +637,75 @@ export const workspaceService = {
     if (!/^#[a-f0-9]{6}$/i.test(changes.color)) throw Error("请选择有效颜色。");
     const next = structuredClone(data);
     const pet = next.companions![memberId];
-    if (!["hat", "ears", "halo"].includes(changes.accessory))
+    if (!["none", "hat", "ears", "halo"].includes(changes.accessory))
       throw Error("未知配件。");
     if (changes.accessory === "halo" && pet.completedTaskIds.length < 3)
       throw Error("完成并提交 3 项不同任务的成果后解锁光环。");
-    Object.assign(pet, changes, { name: changes.name.trim() });
-    commit(next);
+    if (changes.shape && !shapes.some(([id]) => id === changes.shape)) throw Error("未知形态。");
+    Object.assign(pet, { ...changes, shape: changes.shape ?? pet.shape, name: changes.name.trim() });
+    commit(next, false);
   },
   petCompanion() {
     const next = structuredClone(data);
     next.companions!.lin.petted = true;
-    commit(next);
+    const care = careFor(next);
+    if (!care.pets && care.day === localDay()) {
+      care.pets++;
+      care.xp = Math.min(200, care.xp + 5);
+    }
+    commit(next, false);
+  },
+  feedCompanion() {
+    const next = structuredClone(data);
+    const care = careFor(next);
+    if (care.xp >= 200) throw Error("已满级，点心已保留。");
+    if (care.day !== localDay() || care.feeds >= 2) throw Error("今天的喂食次数已用完。");
+    if (care.food < 1) throw Error("请先兑换点心。");
+    care.food--;
+    care.feeds++;
+    care.xp = Math.min(200, care.xp + 5);
+    commit(next, false);
+  },
+  redeemFood(quantity: number) {
+    const next = structuredClone(data);
+    const care = careFor(next);
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > 5 || care.points < quantity * 10)
+      throw Error("积分不足或兑换数量无效。");
+    care.points -= quantity * 10;
+    care.food += quantity;
+    commit(next, false);
+  },
+  addPetTime(seconds: number) {
+    if (!Number.isFinite(seconds)) return;
+    // The timer holds a cross-tab lock; use the latest saved balance inside it.
+    const raw = localStorage.getItem(KEY);
+    const next = raw ? JSON.parse(raw) as Workspace : structuredClone(data);
+    const care = careFor(next);
+    if (care.day !== localDay() || care.seconds >= 3600 || seconds < 1 || seconds > 12) return;
+    const updated = Math.min(3600, care.seconds + Math.floor(seconds));
+    care.points += 5 * (Math.floor(updated / 600) - Math.floor(care.seconds / 600));
+    care.seconds = updated;
+    commit(next, false);
+  },
+  sendPetMessage(projectId: string, peer: string, text: string, id: string) {
+    const project = data.projects.find((item) => item.id === projectId && !item.archived);
+    const members = projectMembers(project, data.members);
+    if (!project || peer === "lin" || !members.some((m) => m.id === peer) || !members.some((m) => m.id === "lin"))
+      throw Error("只能给当前项目的队友留言。");
+    text = text.trim();
+    if (!text || Array.from(text).length > 500) throw Error("留言需为1至500个字符。");
+    const next = structuredClone(data);
+    const thread = ((next.petThreads ??= {})[threadKey(projectId, peer)] ??= { messages: [], read: 0 });
+    if (thread.messages.some((message) => message.id === id)) return;
+    thread.messages.push({ id, from: "lin", text, at: new Date().toISOString() });
+    commit(next, false);
+  },
+  readPetThread(projectId: string, peer: string, through: number) {
+    const next = structuredClone(data);
+    const thread = next.petThreads?.[threadKey(projectId, peer)];
+    if (!thread || through <= thread.read || through > thread.messages.length) return;
+    thread.read = through;
+    commit(next, false);
   },
   exportData() {
     const blob = new Blob([JSON.stringify(data, null, 2)], {

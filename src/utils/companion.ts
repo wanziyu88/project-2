@@ -1,9 +1,11 @@
+import { presets } from "./companionConfig";
 import type { Companion, Member, Workspace } from "@/types";
 export function companionOf(data: Workspace, member: Member): Companion {
   return (
     data.companions?.[member.id] ?? {
       name: member.id === "lin" ? "小薄荷" : `${member.name}的精灵`,
-      color: member.id === "lin" ? "#4fd2c5" : member.color,
+      color: presets[member.id]?.[1] ?? member.color,
+      shape: presets[member.id]?.[0] ?? "round",
       accessory: "hat",
       petted: false,
       completedTaskIds: data.tasks

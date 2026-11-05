@@ -21,6 +21,7 @@ describe("本地成果与场景事务", () => {
   it("迁移旧资料时保留任务并备份原文，补齐模板和精灵", async () => {
     const { createSeed } = await import("./seed");
     const old = createSeed();
+    old.calendarRevision = 2;
     old.members = old.members.filter((m) => m.id !== "he");
     old.tasks = old.tasks.filter((t) => t.assigneeId !== "he");
     const raw = JSON.stringify(old);
@@ -40,6 +41,7 @@ describe("本地成果与场景事务", () => {
   it("迁移备份失败也不能用示例覆盖原有项目", async () => {
     const { createSeed } = await import("./seed");
     const old = createSeed();
+    old.calendarRevision = 2;
     old.projects[0].name = "用户已保存的项目";
     map.set("gridtogether-demo-v1", JSON.stringify(old));
     vi.stubGlobal("localStorage", {
@@ -79,10 +81,12 @@ describe("本地成果与场景事务", () => {
         accessory: "halo",
       }),
     ).toThrow();
+    s.saveTask({...s.getSnapshot().tasks.find(t=>t.id==="task-0")!,assigneeId:"lin"});
     s.completeTask("task-0", deliverable);
     s.setStatus("task-0", "in_progress");
     s.completeTask("task-0", { ...deliverable, id: "again" });
     expect(s.getSnapshot().companions!.lin.completedTaskIds).toHaveLength(2);
+    s.saveTask({...s.getSnapshot().tasks.find(t=>t.id==="task-1")!,assigneeId:"lin"});
     s.completeTask("task-1", deliverable);
     s.saveCompanion("lin", {
       name: "薄荷",
@@ -113,12 +117,13 @@ describe("本地成果与场景事务", () => {
   });
   it("成果、任务、阶段、动态一起保存，刷新可恢复", async () => {
     const { workspaceService: s } = await import("./workspaceService");
+    s.saveTask({...s.getSnapshot().tasks.find(t=>t.id==="task-0")!,assigneeId:"lin"});
     s.completeTask("task-0", deliverable);
     const before = s.getSnapshot();
-    expect(before.projects[0].sceneStage).toBe(4);
+    expect(before.projects[0].sceneStage).toBe(5);
     expect(before.tasks[0].status).toBe("done");
     expect(before.tasks[0].deliverables).toHaveLength(1);
-    expect(before.activities[0].text).toContain("一起解锁");
+    expect(before.activities.some(a=>a.text.includes("提交成果并完成"))).toBe(true);
     vi.resetModules();
     const { workspaceService: reloaded } = await import("./workspaceService");
     expect(reloaded.getSnapshot()).toEqual(before);
@@ -130,12 +135,14 @@ describe("本地成果与场景事务", () => {
   });
   it("新增任务不会拆除已经建好的场景", async () => {
     const { workspaceService: s } = await import("./workspaceService");
+    s.saveTask({...s.getSnapshot().tasks.find(t=>t.id==="task-0")!,assigneeId:"lin"});
     s.completeTask("task-0", deliverable);
     s.saveTask({ ...s.getSnapshot().tasks[1], id: "new-task", weight: 3 });
-    expect(s.getSnapshot().projects[0].sceneStage).toBe(4);
+    expect(s.getSnapshot().projects[0].sceneStage).toBe(5);
   });
   it("拒绝重复完成，避免重复成果和奖励", async () => {
     const { workspaceService: s } = await import("./workspaceService");
+    s.saveTask({...s.getSnapshot().tasks.find(t=>t.id==="task-0")!,assigneeId:"lin"});
     s.completeTask("task-0", deliverable);
     expect(() => s.completeTask("task-0", deliverable)).toThrow();
     expect(s.getSnapshot().tasks[0].deliverables).toHaveLength(1);

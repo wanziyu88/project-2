@@ -17,7 +17,7 @@ export function personalTasks(
   data: Pick<Workspace, "tasks" | "projects">,
   memberId = CURRENT_USER_ID,
 ) {
-  const projects = new Set(data.projects.map((p) => p.id));
+  const projects = new Set(data.projects.filter(p=>!p.archived).map((p) => p.id));
   const seen = new Set<string>();
   return data.tasks.filter((t) => {
     if (

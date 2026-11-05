@@ -14,10 +14,14 @@ import {
 } from "@/components/layout/FloatingWorkspace";
 import { useWorkspace, workspaceService } from "@/services/workspaceService";
 import { useAppStore } from "@/store/useAppStore";
+import { TaskCalendar, WeeklyProgress } from "@/components/task/TaskCalendar";
 import { TaskList } from "@/components/task/TaskList";
 import { TaskDialog } from "@/components/task/TaskDialog";
 import { ProjectDialog } from "@/components/project/ProjectDialog";
 import { RightPanel } from "@/components/project/RightPanel";
+import { PetMessages } from "@/components/project/PetMessages";
+import { usePetTime } from "@/components/project/usePetTime";
+import { companionOf } from "@/utils/companion";
 import { CompanionPanel } from "@/components/project/CompanionPanel";
 import { WorldProgress } from "@/components/project/WorldProgress";
 import { DeliverablesPage, MembersPage } from "@/pages/SecondaryPages";
@@ -37,6 +41,11 @@ const WorldCanvas = lazy(() => import("@/scene/WorldCanvas"));
 export default function ImmersiveApp() {
   const data = useWorkspace(),
     ui = useAppStore();
+  usePetTime();
+  const [chatDrafts, setChatDrafts] = useState<Record<string, string>>({});
+  const [petDirty, setPetDirty] = useState(false);
+  const [chat, setChat] = useState<{ project: string; target: string } | null>(null);
+  const [calendarDate, setCalendarDate] = useState("");
   const [active, setActive] = useState<PanelId | null>(null),
     [createProject, setCreateProject] = useState(false),
     [reset, setReset] = useState(0),
@@ -93,6 +102,7 @@ export default function ImmersiveApp() {
     return () => clearTimeout(t);
   }, [hint]);
   function selectProject(id: string) {
+    setChat(null);
     ui.setProject(id);
     setActive(null);
   }
@@ -113,35 +123,15 @@ export default function ImmersiveApp() {
       );
     if (id === "tasks")
       return (
-        <>
-          {!personal && (
-            <div className="segmented">
-              <button
-                className={ui.scope === "team" ? "selected" : ""}
-                onClick={() => ui.setScope("team")}
-              >
-                团队待办
-              </button>
-              <button
-                className={ui.scope === "mine" ? "selected" : ""}
-                onClick={() => ui.setScope("mine")}
-              >
-                我的待办
-              </button>
-            </div>
-          )}
-          <TaskList
-            tasks={tasks}
-            scope={personal ? "mine" : ui.scope}
-            onCreate={() =>
-              data.projects.length
-                ? ui.setCreatingTask(true)
-                : setCreateProject(true)
-            }
-            members={teamMembers}
-            projects={data.projects}
-          />
-        </>
+        <TaskCalendar
+          tasks={tasks}
+          data={data}
+          personal={personal}
+          onCreate={(date) => {
+            setCalendarDate(date);
+            ui.setCreatingTask(true);
+          }}
+        />
       );
     if (id === "team" && personal)
       return (
@@ -222,58 +212,18 @@ export default function ImmersiveApp() {
         <CompanionPanel
           data={data}
           active={active === "pet"}
-          engineer={personal}
+          onDirty={setPetDirty}
+          onMessages={project ? () => { setActive(null); setChat({ project: project.id, target: "lin" }); } : undefined}
+          onPersonal={personal ? undefined : () => { ui.goPersonal(); setActive("pet"); }}
         />
       );
-    return (
-      <div className="world-settings">
-        <h2>留一点空间，看见我们的世界</h2>
-        <p>
-          {personal
-            ? "拖动平移森林，鼠标靠近地块会柔和放大，点击查看任务记忆。"
-            : "拖动旋转场景，滚轮或双指缩放。点选精灵认识队友。"}
-        </p>
-        <button
-          className="secondary-button"
-          onClick={() => setReset((n) => n + 1)}
-        >
-          <ArrowCounterClockwise size={18} />
-          重置视角
-        </button>
-        <button
-          className="secondary-button"
-          onClick={() => {
-            try {
-              workspaceService.exportData();
-            } catch (e) {
-              toast.error((e as Error).message);
-            }
-          }}
-        >
-          <DownloadSimple size={18} />
-          导出本地数据
-        </button>
-        <button className="secondary-button" onClick={() => setHint(true)}>
-          <Question size={18} />
-          查看操作提示
-        </button>
-        <p className="form-help">
-          点击入口可固定栏目；按 Esc
-          收起。触屏上轻点边缘入口即可展开。动画遵循系统的“减少动态效果”设置。
-        </p>
-        <p className="local-save">
-          {personal ? "GridTogether" : project?.name}
-          <br />
-          {personal
-            ? "个人森林"
-            : sceneConfig[project?.sceneTemplate || "treehouse"].name}{" "}
-          · 当前任务 {progressOf(tasks).percent}%
-        </p>
-      </div>
-    );
+    return null;
   }
   return (
-    <main className="world-shell" aria-label="GridTogether 协作空间">
+    <main
+      className={`world-shell ${active ? "has-panel" : ""}`}
+      aria-label="GridTogether 协作空间"
+    >
       <Suspense
         fallback={
           <div className="world-loading" role="status">
@@ -285,6 +235,8 @@ export default function ImmersiveApp() {
         {personal ? (
           <PersonalForest
             embedded
+            pet={companionOf(data, data.members.find((member) => member.id === "lin")!)}
+            interactionBlocked={!!active || !!ui.taskId || ui.creatingTask}
             workspaceRecords={data.forestMemories?.lin ?? []}
             onRecordsChange={workspaceService.saveForestRecords}
             onCreateTask={() => ui.setCreatingTask(true)}
@@ -298,17 +250,28 @@ export default function ImmersiveApp() {
             data={data}
             tasks={tasks}
             reset={reset}
-            onSelect={(id) => {
-              setActive(id === "lin" ? "pet" : "team");
-              if (id !== "lin") setTeamTab("members");
-            }}
+            chatTarget={chat?.project === project?.id ? chat?.target : undefined}
+            onSelect={(target) => { if (project) setChat({ project: project.id, target }); }}
           />
         )}
       </Suspense>
+      {!personal && project && chat?.project === project.id && (
+        <PetMessages key={project.id} project={project} data={data} target={chat.target}
+          drafts={chatDrafts} onDraft={(key, value) => setChatDrafts((drafts) => ({ ...drafts, [key]: value }))}
+          onTarget={(target) => setChat(target ? { project: project.id, target } : null)} />
+      )}
+      <WeeklyProgress
+        tasks={tasks}
+        projects={data.projects}
+        onOpen={() => setActive("tasks")}
+      />
       <FloatingWorkspace
         active={active}
-        onActive={setActive}
-        blocked={!!ui.taskId || ui.creatingTask || createProject}
+        onActive={(id) => {
+          if (active === "pet" && id !== "pet" && petDirty && !window.confirm("放弃未保存的精灵外观？")) return;
+          setActive(id);
+        }}
+        blocked={!!ui.taskId || ui.creatingTask || createProject || !!chat}
         personal={personal}
         projectName={personal ? "GridTogether" : project?.name || ""}
       >
@@ -344,7 +307,7 @@ export default function ImmersiveApp() {
           </button>
         </div>
       )}
-      <TaskDialog />
+      <TaskDialog initialDate={calendarDate} />
       <ProjectDialog
         open={createProject}
         onClose={() => setCreateProject(false)}

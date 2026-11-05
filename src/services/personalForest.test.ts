@@ -42,6 +42,8 @@ describe("personal forest integration", () => {
   });
   it("adds exactly one permanent plot when a personal task is completed", async () => {
     const { workspaceService: s } = await import("./workspaceService");
+    const original = s.getSnapshot().tasks.find(t=>t.assigneeId==="lin")!;
+    s.saveTask({...original,id:"forest-new-pending",status:"todo",deliverables:[]});
     const before = s.getSnapshot().forestMemories!.lin.length;
     const task = s
       .getSnapshot()

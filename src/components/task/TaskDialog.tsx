@@ -13,7 +13,7 @@ import { useWorkspace, workspaceService } from "@/services/workspaceService";
 import { DeliverableForm } from "./DeliverableForm";
 import { useAppStore } from "@/store/useAppStore";
 import type { Task } from "@/types";
-export function TaskDialog() {
+export function TaskDialog({ initialDate = "" }: { initialDate?: string }) {
   const ui = useAppStore();
   const data = useWorkspace();
   const existing = data.tasks.find((t) => t.id === ui.taskId);
@@ -22,6 +22,7 @@ export function TaskDialog() {
     <TaskEditor
       key={existing?.id || "new"}
       task={existing}
+      initialDate={initialDate}
       close={() => {
         ui.openTask(null);
         ui.setCreatingTask(false);
@@ -29,7 +30,15 @@ export function TaskDialog() {
     />
   );
 }
-function TaskEditor({ task, close }: { task?: Task; close: () => void }) {
+function TaskEditor({
+  task,
+  close,
+  initialDate,
+}: {
+  task?: Task;
+  close: () => void;
+  initialDate: string;
+}) {
   const data = useWorkspace();
   const ui = useAppStore();
   const [title, setTitle] = useState(task?.title || "");
@@ -42,6 +51,12 @@ function TaskEditor({ task, close }: { task?: Task; close: () => void }) {
   const [priority, setPriority] = useState(task?.priority || "medium");
   const [deadline, setDeadline] = useState(
     task?.deadline || new Date().toISOString().slice(0, 10),
+  );
+  const [scheduleStart, setScheduleStart] = useState(
+    task?.scheduleStart || initialDate,
+  );
+  const [scheduleEnd, setScheduleEnd] = useState(
+    task?.scheduleEnd || initialDate,
   );
   const [busy, setBusy] = useState(false);
   const [comment, setComment] = useState("");
@@ -76,6 +91,8 @@ function TaskEditor({ task, close }: { task?: Task; close: () => void }) {
         weight,
         priority,
         deadline,
+        scheduleStart: scheduleStart || undefined,
+        scheduleEnd: scheduleStart ? scheduleEnd || scheduleStart : undefined,
         status: task?.status || "todo",
         deliverables: current?.deliverables || [],
         comments: current?.comments || [],
@@ -104,6 +121,7 @@ function TaskEditor({ task, close }: { task?: Task; close: () => void }) {
                 可以继续编辑，或放弃本次输入后关闭任务。
               </DialogDescription>
             </DialogHeader>
+
             <div className="form-actions">
               <button
                 className="primary-button"
@@ -143,11 +161,13 @@ function TaskEditor({ task, close }: { task?: Task; close: () => void }) {
                 <option value="" disabled>
                   请选择任务所属项目
                 </option>
-                {data.projects.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.teamName} / {p.name}
-                  </option>
-                ))}
+                {data.projects
+                  .filter((p) => !p.archived)
+                  .map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.teamName} / {p.name}
+                    </option>
+                  ))}
               </select>
             </label>
           ) : (
@@ -155,6 +175,25 @@ function TaskEditor({ task, close }: { task?: Task; close: () => void }) {
               所属项目：{data.projects.find((p) => p.id === projectId)?.name}
             </p>
           )}
+          <div className="form-row">
+            <label>
+              日程开始
+              <input
+                type="date"
+                value={scheduleStart}
+                onChange={(e) => setScheduleStart(e.target.value)}
+              />
+            </label>
+            <label>
+              日程结束
+              <input
+                type="date"
+                min={scheduleStart}
+                value={scheduleEnd}
+                onChange={(e) => setScheduleEnd(e.target.value)}
+              />
+            </label>
+          </div>
           <label>
             任务名称
             <input
@@ -294,7 +333,18 @@ function TaskEditor({ task, close }: { task?: Task; close: () => void }) {
                       onClick={() => {
                         try {
                           workspaceService.deleteTask(task.id);
-                          toast.success("任务已删除");
+                          toast.success("任务已删除", {
+                            action: {
+                              label: "撤销",
+                              onClick: () => {
+                                try {
+                                  workspaceService.saveTask(task);
+                                } catch (e) {
+                                  toast.error((e as Error).message);
+                                }
+                              },
+                            },
+                          });
                           close();
                         } catch (e) {
                           toast.error((e as Error).message);
