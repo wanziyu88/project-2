@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   FolderSimple,
-  ListChecks,
+  CalendarBlank,
   Users,
   FlowerLotus,
   Sparkle,
@@ -15,11 +15,11 @@ export type PanelId =
   "projects" | "tasks" | "team" | "results" | "pet" | "settings";
 const baseEntries = [
   { id: "projects", label: "项目与场景", Icon: FolderSimple },
-  { id: "tasks", label: "任务空间", Icon: ListChecks },
+  { id: "tasks", label: "团队日历", Icon: CalendarBlank },
   { id: "team", label: "团队成员", Icon: Users },
   { id: "results", label: "团队成果", Icon: FlowerLotus },
   { id: "pet", label: "我的精灵", Icon: Sparkle },
-  { id: "settings", label: "视角与设置", Icon: SlidersHorizontal },
+
 ] as const;
 export function FloatingWorkspace({
   children,
@@ -41,7 +41,7 @@ export function FloatingWorkspace({
     label: personal
       ? (
           {
-            tasks: "我的全部任务",
+            tasks: "我的日历",
             team: "我的团队项目",
             results: "我的成果与进度",
           } as Partial<Record<PanelId, string>>

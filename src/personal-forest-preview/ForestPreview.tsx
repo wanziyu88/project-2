@@ -93,15 +93,21 @@ function load() {
     };
   }
 }
+import type { Companion } from "@/types";
+
 const HOME: [number, number] = [0.5, 0.5];
 export default function ForestPreview({
   embedded = false,
+  pet,
+  interactionBlocked = false,
   workspaceRecords = [],
   onRecordsChange,
   onCreateTask,
   reset = 0,
 }: {
   embedded?: boolean;
+  pet?: Companion;
+  interactionBlocked?: boolean;
   workspaceRecords?: ForestMemory[];
   onRecordsChange?: (records: ForestMemory[]) => void;
   onCreateTask?: () => void;
@@ -143,7 +149,7 @@ export default function ForestPreview({
     });
   useForestHoverSound(
     hoveredId,
-    view.mode === "overview" && !selectedId && !listOpen && !toolsOpen,
+    view.mode === "overview" && !selectedId && !listOpen && !toolsOpen && !interactionBlocked,
   );
   const [stats, setStats] = useState<ForestStats>({
       fps: 0,
@@ -422,6 +428,8 @@ export default function ForestPreview({
             />
             <PersonalForestScene
               embedded={embedded}
+              pet={embedded ? pet : undefined}
+              petPaused={interactionBlocked || listOpen || toolsOpen || view.mode !== "overview"}
               key={sceneEpoch}
               records={visible}
               origin={view.origin}

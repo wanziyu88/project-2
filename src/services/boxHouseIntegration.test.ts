@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createSeed } from "./seed";
+import { createSeed as baseSeed } from "./seed";
+// Freeze calendar fixtures in legacy migration tests; the calendar migration has its own suite.
+const createSeed = () => ({ ...baseSeed(), calendarRevision: 2, sceneProgressRevision: 1 });
 import { boxHouseMembers } from "@/utils/boxHouseProgress";
 import type { Deliverable, Task } from "@/types";
 const map = new Map<string, string>();
@@ -107,14 +109,13 @@ describe("方寸之间三人项目接入", () => {
       ).boxHouseConstruction.built,
     ).toEqual(built());
   });
-  it("拒绝第四人分配；增加、删除或重开任务不会拆回或免费解锁模块", async () => {
+  it("拒绝第四人分配并按任务变化同步模块", async () => {
     const { workspaceService: s } = await import("./workspaceService");
     const id = s.createSceneDemo("dollhouse"),
       before = s.getSnapshot();
-    const task = before.tasks.find(
-      (t) =>
-        t.projectId === id && t.assigneeId === "lin" && t.status !== "done",
-    )!;
+    const template = before.tasks.find(t=>t.projectId===id)!;
+    const task:Task={...template,id:"box-pending",assigneeId:"lin",status:"todo",deliverables:[]};
+    s.saveTask(task);
     expect(() => s.saveTask({ ...task, assigneeId: "an" })).toThrow("三位");
     s.completeTask(task.id, result);
     const built = s

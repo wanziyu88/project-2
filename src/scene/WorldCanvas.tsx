@@ -56,6 +56,7 @@ export default function WorldCanvas({
   tasks,
   reset,
   onSelect,
+  chatTarget,
   personal = false,
 }: {
   project?: Project;
@@ -63,6 +64,7 @@ export default function WorldCanvas({
   tasks: Task[];
   reset: number;
   onSelect: (id: string) => void;
+  chatTarget?: string;
   personal?: boolean;
 }) {
   const savedStage = personal
@@ -207,6 +209,8 @@ export default function WorldCanvas({
             data={data}
             tasks={tasks}
             onSelect={onSelect}
+            chatTarget={chatTarget}
+            boxOpen={boxOpen && !boxBusy}
             personal={personal}
             building={!island && !boxHouse && !cabin && (building || working)}
             celebrating={celebrating}

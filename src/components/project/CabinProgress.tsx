@@ -91,11 +91,11 @@ export function CabinProgress({
                       : `达到 ${next * 100}%：${copy.states[index + 1]}`
                     : resolved.waits[id]
                       ? "该模块进度已完成，依赖就绪后呈现。"
-                      : "该模块已建成，成果会一直保留。"}
+                      : "该模块当前已完成，任务变化后按比例同步建设节点。"}
               </small>
               {p.node < built[id] && (
                 <small className="island-history-note">
-                  当前任务范围已变化，已建成形态继续保留。
+                  当前建设节点随任务范围同步更新。
                 </small>
               )}
             </article>

@@ -1,6 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, type MutableRefObject } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import {
+  Box3, Matrix4, Quaternion,
   BoxGeometry,
   CylinderGeometry,
   ConeGeometry,
@@ -20,6 +21,9 @@ import { ForestProximity, type ProximityValues } from "./ForestProximity";
 import { ForestSelection } from "./ForestSelection";
 import { introSchedule, type IntroUnit } from "./forestIntro";
 import { forestWind } from "./forestPresentation";
+import type { Group } from "three";
+import type { Companion } from "@/types";
+import { CompanionBody } from "../CompanionBody";
 import { ForestGrid } from "./ForestGrid";
 import { growthScale, impactStyle } from "./forestPresentation";
 import { plotCenter, type ForestMemory } from "./forestState";
@@ -59,6 +63,7 @@ function partsFor(r: ForestMemory, detail: boolean) {
 }
 type AnimationState = {
   elapsed: number;
+  introEnd: number;
   delays: Map<string, number>;
   born: string | null;
   birth: number;
@@ -204,8 +209,101 @@ function Meter({
   return null;
 }
 /** Reusable R3F contents only: the host owns Canvas, camera, records and persistence. */
+type PetSite = { id: string; x: number; y: number; z: number; cx: number; cz: number };
+
+function ForestPet({ pet, records, origin, animation, motion, paused }: {
+  pet: Companion;
+  records: ForestMemory[];
+  origin: [number, number];
+  animation: MutableRefObject<AnimationState>;
+  motion: boolean;
+  paused: boolean;
+}) {
+  const ref = useRef<Group>(null);
+  const travel = useRef({ from: "", to: "", time: 0, height: .45, duration: .8 });
+  const terrain = useMemo(() => {
+    const sites: PetSite[] = [];
+    const obstacles: Box3[] = [];
+    for (const record of records) {
+      const [cx, cz] = plotCenter(record);
+      const h = impactStyle(record).height + .008;
+      const local = partsFor(record, true).slice(3).map((part) => {
+        const mesh = geometry[part.shape];
+        if (!mesh.boundingBox) mesh.computeBoundingBox();
+        return mesh.boundingBox!.clone().applyMatrix4(new Matrix4().compose(
+          new Vector3(...part.p), new Quaternion(...part.q), new Vector3(...part.s),
+        ));
+      });
+      for (const box of local)
+        obstacles.push(box.clone().expandByScalar(.12).translate(new Vector3(cx, 0, cz)));
+      const candidates = [[.31,.31],[-.31,.31],[.31,-.31],[-.31,-.31],[0,.33],[.33,0]];
+      for (const [dx, dz] of candidates) {
+        const x = dx * record.plot.w, z = dz * record.plot.d;
+        if (local.some((box) => box.max.y > h && box.clone().expandByScalar(.14).containsPoint(new Vector3(x, h + .12, z)))) continue;
+        sites.push({ id: record.id, x: cx + x, y: h, z: cz + z, cx, cz });
+        break;
+      }
+    }
+    return { sites, obstacles };
+  }, [records]);
+  useFrame((_, dt) => {
+    const group = ref.current;
+    if (!group) return;
+    const a = animation.current;
+    group.visible = !paused && (a.cancelled || a.elapsed > a.introEnd);
+    if (!group.visible) return;
+    const { sites, obstacles } = terrain;
+    const state = travel.current;
+    const from = sites.find((site) => site.id === state.from) ?? sites[0];
+    if (!from) { group.position.set(-origin[0], .108, -origin[1]); return; }
+    state.from = from.id;
+    let to = sites.find((site) => site.id === state.to);
+    if (motion) state.time += Math.min(dt, .05);
+    if (to && state.time >= state.duration) {
+      state.from = to.id;
+      state.to = "";
+      state.time = 0;
+      return;
+    }
+    if (!to && state.time > 1.8) {
+      state.time = 0;
+      const near = sites.filter((site) => site.id !== from.id)
+        .sort((one, two) => Math.hypot(one.x - from.x, one.z - from.z) - Math.hypot(two.x - from.x, two.z - from.z));
+      for (const next of near.slice(0, 5)) {
+        if (Math.hypot(next.x - from.x, next.z - from.z) > 5) continue;
+        const clear = [.5, .85, 1.2].find((height) => {
+          for (let i = 1; i < 20; i++) {
+            const t = i / 20;
+            const point = new Vector3(from.x + (next.x - from.x) * t,
+              from.y + (next.y - from.y) * t + 4 * height * t * (1 - t) + .13,
+              from.z + (next.z - from.z) * t);
+            if (obstacles.some((box) => box.containsPoint(point))) return false;
+          }
+          return true;
+        });
+        if (!clear) continue;
+        to = next; state.to = next.id; state.height = clear; break;
+      }
+    }
+    const position = (site: PetSite) => {
+      const scale = a.proximity.current.get(site.id)?.scale ?? 1;
+      return new Vector3(site.cx + (site.x - site.cx) * scale, site.y * scale, site.cz + (site.z - site.cz) * scale);
+    };
+    const t = to && motion ? Math.min(1, state.time / state.duration) : 0;
+    const point = position(from);
+    if (to) point.lerp(position(to), t);
+    const bounce = !motion ? 0 : to ? 4 * state.height * t * (1 - t) : sites.length === 1 ? .05 * Math.max(0, Math.sin(state.time * 5)) : 0;
+    const stretch = to && motion ? Math.sin(t * Math.PI * 2) * .10 : 0;
+    group.position.set(point.x - origin[0], point.y + bounce + .108 * (1 + stretch), point.z - origin[1]);
+    group.scale.set(.45 * (1 - stretch * .6), .45 * (1 + stretch), .45 * (1 - stretch * .6));
+  });
+  return <group ref={ref} scale={.45}><CompanionBody pet={pet} /></group>;
+}
+
 export function PersonalForestScene({
   embedded = false,
+  pet,
+  petPaused = false,
   records,
   origin,
   center,
@@ -222,6 +320,8 @@ export function PersonalForestScene({
   introCancelled,
 }: {
   embedded?: boolean;
+  pet?: Companion;
+  petPaused?: boolean;
   introCancelled: MutableRefObject<boolean>;
   records: ForestMemory[];
   origin: [number, number];
@@ -239,6 +339,7 @@ export function PersonalForestScene({
 }) {
   const animation = useRef<AnimationState>({
     elapsed: 0,
+    introEnd: 0,
     delays: new Map(),
     born: null,
     birth: 1,
@@ -272,6 +373,7 @@ export function PersonalForestScene({
       }
     }
     animation.current.delays = introSchedule([...units.values()]);
+    animation.current.introEnd = Math.max(0, ...animation.current.delays.values()) + .8;
   }, []);
   useFrame((_, dt) => {
     const a = animation.current;
@@ -387,6 +489,8 @@ export function PersonalForestScene({
         values={proximityValues}
       />
       <ForestGrid center={center} origin={origin} />
+      {pet && <ForestPet pet={pet} records={records} origin={origin} animation={animation}
+        motion={motion} paused={petPaused} />}
       {(Object.keys(batches) as Shape[]).map((shape) =>
         batches[shape].length ? (
           <PartBatch

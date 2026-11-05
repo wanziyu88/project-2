@@ -1,5 +1,8 @@
+import { memberIslandProgress } from "@/utils/islandProgress";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createSeed } from "./seed";
+import { createSeed as baseSeed } from "./seed";
+// Freeze calendar fixtures in legacy migration tests; the calendar migration has its own suite.
+const createSeed = () => ({ ...baseSeed(), calendarRevision: 2, sceneProgressRevision: 1 });
 import type { Deliverable, Task } from "@/types";
 const map = new Map<string, string>();
 const key = "gridtogether-demo-v1";
@@ -50,7 +53,7 @@ describe("island integration and stored progress", () => {
     expect(
       new Set(Object.values(saved.projects[0].islandConstruction!.owners)).size,
     ).toBe(5);
-    expect(saved.projects[0].islandConstruction!.built.house).toBe(0.6);
+    expect(saved.projects[0].islandConstruction!.built.house).toBe(memberIslandProgress(saved.tasks,saved.projects[0].id,saved.projects[0].islandConstruction!.owners.house).node);
     expect(map.get("gridtogether-before-yefeng-isle")).toBe(raw);
     expect(s.getLoadWarning()).toContain("核对");
     expect(JSON.parse(map.get(key)!)).toEqual(saved);
@@ -88,6 +91,8 @@ describe("island integration and stored progress", () => {
   it("updates only the owner module and persists it with city, pet and result", async () => {
     const { workspaceService: s } = await import("./workspaceService");
     const id = s.createSceneDemo("pond");
+    const template=s.getSnapshot().tasks.find(t=>t.projectId===id)!;
+    s.saveTask({...template,id:"owner-pending",assigneeId:"lin",status:"todo",deliverables:[]});
     const before = s.getSnapshot();
     const task = before.tasks.find(
       (t) =>
@@ -98,7 +103,7 @@ describe("island integration and stored progress", () => {
     const prior = before.projects.find((p) => p.id === id)!.islandConstruction!;
     const built = after.projects.find((p) => p.id === id)!.islandConstruction!
       .built;
-    expect(built).toEqual({ ...prior.built, house: 0.3 });
+    expect(built).toEqual({ ...prior.built, house: memberIslandProgress(after.tasks,id,"lin").node });
     expect(after.personalScenes!.lin.completionSerial).toBe(
       before.personalScenes!.lin.completionSerial + 1,
     );
@@ -106,30 +111,14 @@ describe("island integration and stored progress", () => {
     expect(JSON.parse(map.get(key)!)).toEqual(after);
     expect(after.projects[0]).toEqual(before.projects[0]);
   });
-  it("editing, deleting, reassigning or reopening tasks never dismantles or grants free nodes", async () => {
-    const { workspaceService: s } = await import("./workspaceService");
-    const id = s.createSceneDemo("pond");
-    const mine = s
-      .getSnapshot()
-      .tasks.filter((t) => t.projectId === id && t.assigneeId === "lin");
-    s.completeTask(mine[0].id, result);
-    const built = s
-      .getSnapshot()
-      .projects.find((p) => p.id === id)!.islandConstruction;
-    s.deleteTask(mine[1].id);
-    s.setStatus(mine[0].id, "in_progress");
-    const task = s.getSnapshot().tasks.find((t) => t.id === mine[0].id)!;
-    s.saveTask({ ...task, assigneeId: "yu" });
-    s.saveTask({ ...task, id: "extra", weight: 3 });
-    expect(
-      s.getSnapshot().projects.find((p) => p.id === id)!.islandConstruction,
-    ).toEqual(built);
-    const serial = s.getSnapshot().personalScenes!.yu.completionSerial;
-    s.completeTask(task.id, result);
-    expect(s.getSnapshot().personalScenes!.yu.completionSerial).toBe(serial);
-    expect(
-      s.getSnapshot().projects.find((p) => p.id === id)!.islandConstruction,
-    ).toEqual(built);
+  it("reopening tasks recalculates the owner node without repeating city rewards",async()=>{
+    const {workspaceService:s}=await import("./workspaceService");const id=s.createSceneDemo("pond");
+    const t=s.getSnapshot().tasks.find(t=>t.projectId===id&&t.assigneeId==="lin"&&t.status==="done")!;
+    const serial=s.getSnapshot().personalScenes!.lin.completionSerial;
+    s.setStatus(t.id,"in_progress");
+    expect(s.getSnapshot().projects.find(p=>p.id===id)!.islandConstruction!.built.house).toBe(memberIslandProgress(s.getSnapshot().tasks,id,"lin").node);
+    s.completeTask(t.id,result);expect(s.getSnapshot().personalScenes!.lin.completionSerial).toBe(serial);
+    expect(s.getSnapshot().projects.find(p=>p.id===id)!.islandConstruction!.built.house).toBe(memberIslandProgress(s.getSnapshot().tasks,id,"lin").node);
   });
   it.each(["status", "editor"])(
     "routes the %s completion path through the same transaction",

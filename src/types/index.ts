@@ -18,8 +18,9 @@ export type IslandConstruction = {
   built: IslandProgress;
 };
 export type SceneTemplate = "treehouse" | "dollhouse" | "pond";
-export type Accessory = "hat" | "ears" | "halo";
+export type Accessory = "none" | "hat" | "ears" | "halo";
 export type Companion = {
+  shape?: import("@/utils/companionConfig").PetShape;
   name: string;
   color: string;
   accessory: Accessory;
@@ -42,6 +43,8 @@ export type Deliverable = {
   createdAt: string;
 };
 export type Task = {
+  scheduleStart?: string;
+  scheduleEnd?: string;
   completedAt?: string;
   id: string;
   projectId: string;
@@ -56,6 +59,7 @@ export type Task = {
   comments: { id: string; text: string; author: string }[];
 };
 export type Project = {
+  archived?: boolean;
   cabinConstruction?: CabinConstruction;
   boxHouseConstruction?: BoxHouseConstruction;
   islandConstruction?: IslandConstruction;
@@ -76,6 +80,11 @@ export type Activity = {
   createdAt: string;
 };
 export type Workspace = {
+  petRevision?: number;
+  petCare?: import("@/utils/companionConfig").PetCare;
+  petThreads?: Record<string, import("@/utils/companionConfig").PetThread>;
+  calendarRevision?: number;
+  sceneProgressRevision?: number;
   forestMemories?: Record<
     string,
     import("@/scene/forest/forestState").ForestMemory[]

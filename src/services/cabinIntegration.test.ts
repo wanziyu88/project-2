@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createSeed } from "./seed";
+import { createSeed as baseSeed } from "./seed";
+// Freeze calendar fixtures in legacy migration tests; the calendar migration has its own suite.
+const createSeed = () => ({ ...baseSeed(), calendarRevision: 2, sceneProgressRevision: 1 });
 import { projectMembers } from "@/utils/projectMembers";
 import {
   createCabinConstruction,

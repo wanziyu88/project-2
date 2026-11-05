@@ -88,9 +88,10 @@ export function WorkspaceMenu({
           {personal && <Check size={17} />}
         </button>
       </div>
+      <details><summary>已归档项目</summary>{data.projects.filter(p=>p.archived).map(p=><div key={p.id} style={{padding:12}}><strong>{p.name}</strong>{data.tasks.filter(t=>t.projectId===p.id).map(t=><p key={t.id}>✓ {t.title}</p>)}</div>)}</details>
       <h2 className="space-group-heading">团队项目</h2>
       <ProjectChoices
-        projects={data.projects}
+        projects={data.projects.filter(p=>!p.archived)}
         selected={personal ? undefined : projectId}
         onSelect={onSelect}
       />
