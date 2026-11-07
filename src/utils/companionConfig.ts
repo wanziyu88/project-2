@@ -1,4 +1,5 @@
 export const shapes = [
+  ["jelly", "果冻"],
   ["round", "圆形"],
   ["pebble", "卵石"],
   ["square", "圆角方形"],

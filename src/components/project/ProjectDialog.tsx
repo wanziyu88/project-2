@@ -1,3 +1,4 @@
+import { useUnsavedChanges } from "@/utils/useUnsavedChanges";
 import { lazy, Suspense, useState } from "react";
 import { Tree, House, Waves } from "@phosphor-icons/react";
 import type { SceneTemplate } from "@/types";
@@ -26,8 +27,13 @@ export function ProjectDialog({
   const [deadline, setDeadline] = useState("");
   const [template, setTemplate] = useState<SceneTemplate>("treehouse");
   const ui = useAppStore();
+  const [dirty, setDirty] = useState(false);
+  useUnsavedChanges(open && dirty);
+  const requestClose = () => {
+    if (!dirty || window.confirm("放弃未保存的项目内容？")) onClose();
+  };
   return (
-    <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
+    <Dialog open={open} onOpenChange={(v) => !v && requestClose()}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>一起，种下一个新想法</DialogTitle>
@@ -37,6 +43,7 @@ export function ProjectDialog({
         </DialogHeader>
         <form
           className="form-body"
+          onChangeCapture={() => setDirty(true)}
           onSubmit={(e) => {
             e.preventDefault();
             if (!name.trim() || !team.trim()) return;
@@ -60,6 +67,7 @@ export function ProjectDialog({
                 sceneTemplate: template,
               });
               ui.setProject(id);
+              setDirty(false);
               setName("");
               setDescription("");
               onClose();

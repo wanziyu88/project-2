@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from "react";
 import {
   Color,
+  BackSide, Float32BufferAttribute,
   SphereGeometry,
   DataTexture,
   RedFormat,
@@ -10,13 +11,18 @@ import type { Companion } from "@/types";
 export function CompanionBody({
   pet,
   engineer = false,
+  jelly = false,
 }: {
   pet: Companion;
   engineer?: boolean;
+  jelly?: boolean;
 }) {
   const geometry = useMemo(() => {
     const g = new SphereGeometry(0.24, 40, 24);
     const positions = g.attributes.position;
+    const colors: number[] = [];
+    const tint = new Color(pet.color);
+    const cool = new Color("#a9ddd1");
     for (let i = 0; i < positions.count; i++) {
       const x = positions.getX(i),
         y = positions.getY(i),
@@ -33,6 +39,11 @@ export function CompanionBody({
         depth = 0.82,
         xShift = 0;
       switch (pet.shape) {
+        case "jelly":
+          sx = 1.2 - .1 * y / .24;
+          sy = .76 + .07 * Math.sin(angle * 3 + .4);
+          xShift = .028 * y / .24;
+          break;
         case "pebble":
           sx = 1.08 + (0.08 * y) / 0.24;
           sy = 0.86;
@@ -69,12 +80,15 @@ export function CompanionBody({
           depth = 0.76;
           break;
       }
-      positions.setXYZ(i, x * sx + xShift, y * sy, z * depth);
+      positions.setXYZ(i, x * sx + xShift, y * sy, z * depth * (jelly ? .38 : 1));
+      const shade = tint.clone().lerp(cool, .62 * Math.pow(Math.max(0, -y / .24), 1.4));
+      colors.push(shade.r, shade.g, shade.b);
     }
+    g.setAttribute("color", new Float32BufferAttribute(colors, 3));
     g.computeVertexNormals();
     g.computeBoundingBox();
     return g;
-  }, [pet.shape]);
+  }, [pet.shape, pet.color, jelly]);
   const [bottom, top] = [
     geometry.boundingBox!.min.y,
     geometry.boundingBox!.max.y,
@@ -95,16 +109,20 @@ export function CompanionBody({
   const lightEyes = new Color(pet.color).getHSL({ h: 0, s: 0, l: 0 }).l > 0.72;
   return (
     <group position={[0, -bottom - 0.24, 0]}>
-      <mesh geometry={geometry} castShadow>
-        <meshToonMaterial color={pet.color} gradientMap={gradient} />
+      {jelly && <mesh geometry={geometry} scale={[1.045, 1.06, 1.025]}>
+        <meshBasicMaterial color="#ffffff" side={BackSide} />
+      </mesh>}
+      <mesh geometry={geometry} castShadow={!jelly}>
+        {jelly ? <meshBasicMaterial vertexColors transparent opacity={.88} /> :
+          <meshToonMaterial color={pet.color} gradientMap={gradient} />}
       </mesh>
       {[-0.085, 0.085].map((x) => (
         <mesh
           key={x}
           position={[
-            x * 0.86,
+            x * 0.86 + (jelly ? .045 : 0),
             Math.min(0.045, top * 0.24),
-            pet.shape === "round" || !pet.shape ? 0.185 : 0.167,
+            jelly ? .083 : pet.shape === "round" || !pet.shape ? 0.185 : 0.167,
           ]}
           scale={[0.78, 1.1, 0.4]}
         >

@@ -1002,3 +1002,51 @@
   border-radius: 999px;
 }
 .forest-embedded .forest-error { background: var(--bg); color: var(--muted); }
+
+.forest-preview.forest-embedded {
+  isolation: isolate;
+  background: radial-gradient(ellipse at 90% 100%, #fff4fa 0%, transparent 37%),
+    linear-gradient(165deg, #d3ebea 24%, #fff 78%);
+}
+.forest-fixed-title {
+  position: absolute; z-index: 0; top: 32%; left: 4%; width: 92%; margin: 0;
+  font: 700 clamp(20px, 3.333vw, 64px)/1.15 Inter, "Segoe UI", sans-serif;
+  text-align: center; pointer-events: none;
+  background: linear-gradient(90deg, #afafaf, #a2d0c6 63%);
+  background-clip: text; color: transparent;
+}
+.forest-embedded .forest-canvas { z-index: 1; }
+.forest-embedded .forest-heading {
+  z-index: 2; top: clamp(21px, 8.52vh, 92px); left: clamp(14px, 5.26vw, 101px);
+}
+.forest-embedded .forest-heading .world-brand {
+  position: static; display: flex; align-items: center; gap: 10px; color: #fff;
+  font: 700 clamp(14px, 1.667vw, 32px)/1.2 Inter, "Segoe UI", sans-serif;
+}
+.forest-embedded .world-brand strong { color: inherit; font: inherit; }
+.forest-brand-mark { position: relative; width: 33px; height: 33px; flex: none; }
+.forest-brand-mark img { position: absolute; left: 0; top: 0; max-width: none; }
+.forest-brand-mark img + img { left: 7px; top: 3px; }
+.forest-embedded .forest-empty { z-index: 2; }
+@media (max-width: 1450px) {
+  .forest-brand-mark { transform: scale(.72); transform-origin: left center; margin-right: -9px; }
+}
+@media (max-width: 650px) {
+  .forest-embedded .forest-heading { top: 20px; left: 14px; }
+  .forest-embedded .forest-heading .world-brand { font-size: 14px; gap: 5px; }
+  .forest-brand-mark { transform: scale(.55); margin-right: -14px; }
+}
+
+@font-face {
+  font-family: Inter;
+  src: url("../assets/forest-figma/Inter-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+.forest-embedded .forest-heading .world-brand { color: #315d52; }
+.forest-archive-access { position: fixed; left: 24px; bottom: max(24px, env(safe-area-inset-bottom)); min-height: 44px; font-size: 14px; }
+.forest-embedded .forest-panel { font-size: 14px; }
+.forest-embedded .forest-panel :is(small,.forest-outcome,.forest-task-meta p) { font-size: 12px; line-height: 1.65; }
+.forest-embedded .forest-task-card h2 { font-size: 22px; line-height: 1.4; }
+.forest-record-row { content-visibility: auto; contain-intrinsic-size: auto 76px; }
+@media (max-width:650px) { .forest-archive-access { left: 14px; bottom: max(16px, env(safe-area-inset-bottom)); } }

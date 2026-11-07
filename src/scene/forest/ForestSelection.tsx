@@ -14,17 +14,19 @@ import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { OutlinePass } from "three/examples/jsm/postprocessing/OutlinePass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
-import { buildPlotParts, type Shape } from "./forestAssets";
+import { buildHomePlotParts, buildPlotParts, type Shape } from "./forestAssets";
 import { plotCenter, type ForestMemory } from "./forestState";
 
 export function ForestSelection({
   target,
+  home = false,
   origin,
   animation,
   selected,
   geometry,
 }: {
   target: ForestMemory | null;
+  home?: boolean;
   origin: [number, number];
   animation: MutableRefObject<{ windId: string | null; wind: number }>;
   selected: boolean;
@@ -36,10 +38,10 @@ export function ForestSelection({
       mat = new MeshBasicMaterial({ colorWrite: false, depthWrite: false });
     if (target) {
       const [x, z] = plotCenter(target);
-      for (const part of buildPlotParts(target)) {
+      for (const part of home ? buildHomePlotParts(target) : buildPlotParts(target)) {
         const mesh = new Mesh(
           geometry[part.shape],
-          new MeshStandardMaterial({
+          part.shape === "tile" || part.shape === "pinkTile" ? new MeshBasicMaterial({ color: part.color, vertexColors: true, toneMapped: false }) : new MeshStandardMaterial({
             color: part.color,
             roughness: 0.94,
             flatShading: true,
@@ -67,7 +69,7 @@ export function ForestSelection({
       }
     }
     return { group, mat };
-  }, [target, origin[0], origin[1], geometry]);
+  }, [target, origin[0], origin[1], geometry, home]);
   const pipeline = useMemo(() => {
     const composer = new EffectComposer(gl);
     composer.addPass(new RenderPass(scene, camera));

@@ -20,6 +20,7 @@ export type IslandConstruction = {
 export type SceneTemplate = "treehouse" | "dollhouse" | "pond";
 export type Accessory = "none" | "hat" | "ears" | "halo";
 export type Companion = {
+  forestAppearanceSet?: boolean;
   shape?: import("@/utils/companionConfig").PetShape;
   name: string;
   color: string;
@@ -59,6 +60,7 @@ export type Task = {
   comments: { id: string; text: string; author: string }[];
 };
 export type Project = {
+  calendarColor?: string;
   archived?: boolean;
   cabinConstruction?: CabinConstruction;
   boxHouseConstruction?: BoxHouseConstruction;

@@ -1,3 +1,5 @@
+import "./sticker-controls.css";
+import { Html } from "@react-three/drei";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   createPlacementConstraint,
@@ -180,6 +182,8 @@ export function CaseStickers({
   motionEnabled?: boolean;
   ready?: () => boolean;
 }) {
+  const [selectedSticker, setSelectedSticker] = useState(lid[0].id);
+  const [placementNotice, setPlacementNotice] = useState("");
   const [positions, setPositions] = useState<Placements>(readPlacements);
   const constraints = useMemo(
     () => new Map(lid.map((s) => [s.id, createPlacementConstraint(s)])),
@@ -266,6 +270,28 @@ export function CaseStickers({
       return next;
     });
   };
+  function nudge(direction: Point) {
+    if (!ready()) {
+      setPlacementNotice("请等待箱盖完成开合后调整。");
+      return;
+    }
+    const sticker = placed.find((s) => s.id === selectedSticker);
+    if (!sticker) {
+      setPlacementNotice("该贴纸将在后续建设阶段出现，请选择其他贴纸。");
+      return;
+    }
+    const from: Point = [sticker.at[0], sticker.at[2]];
+    const next = constraints
+      .get(sticker.id)!
+      .move(from, [from[0] + direction[0], from[1] + direction[1]]);
+    setActive(null);
+    commit(sticker.id, next);
+    setPlacementNotice(
+      Math.hypot(next[0] - from[0], next[1] - from[1]) < 0.001
+        ? "已到达窗户或箱盖边界。"
+        : "贴纸位置已保存。",
+    );
+  }
   const layouts = placed.filter((s) => stage === 1 || s.early);
   const activate = (e: ThreeEvent<PointerEvent>, pressed = false) => {
     e.stopPropagation();
@@ -383,6 +409,67 @@ export function CaseStickers({
           side={DoubleSide}
         />
       </mesh>
+      {part === "lid" && (
+        <Html
+          fullscreen
+          style={{ pointerEvents: "none" }}
+          zIndexRange={[12, 10]}
+        >
+          <details
+            className="sticker-position-controls"
+            onPointerDown={(e) => e.stopPropagation()}
+            onKeyDown={(e) => {
+              const directions: Record<string, Point> = {
+                ArrowLeft: [-0.04, 0],
+                ArrowRight: [0.04, 0],
+                ArrowUp: [0, -0.04],
+                ArrowDown: [0, 0.04],
+              };
+              if (e.target instanceof HTMLButtonElement && directions[e.key]) {
+                e.preventDefault();
+                nudge(directions[e.key]);
+              }
+            }}
+          >
+            <summary>调整上盖贴纸</summary>
+            <label>
+              选择贴纸
+              <select
+                value={selectedSticker}
+                onChange={(e) => setSelectedSticker(Number(e.target.value))}
+              >
+                {layouts.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    贴纸 {s.id + 1}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div role="group" aria-label="移动所选贴纸">
+              {(
+                [
+                  ["左移", [-0.04, 0]],
+                  ["上移", [0, -0.04]],
+                  ["下移", [0, 0.04]],
+                  ["右移", [0.04, 0]],
+                ] as [string, Point][]
+              ).map(([label, direction]) => (
+                <button
+                  type="button"
+                  key={label}
+                  onClick={() => nudge(direction)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <p role="status">
+              {placementNotice ||
+                "点击按钮或聚焦按钮后按方向键微调，自动避开窗户。"}
+            </p>
+          </details>
+        </Html>
+      )}
       {active && activeHit && (
         <StickerPeel
           key={active.sticker.id}

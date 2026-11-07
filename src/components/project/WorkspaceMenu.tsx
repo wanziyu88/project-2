@@ -67,12 +67,12 @@ export function WorkspaceMenu({
 }) {
   return (
     <div className="project-menu">
-      <div className="world-brand">
+      <a className="world-brand" href={import.meta.env.BASE_URL} aria-label="GridTogether，返回落地页">
         <Tree size={25} />
         <strong>
           GridTogether<span>.</span>
         </strong>
-      </div>
+      </a>
       <h2 className="space-group-heading">个人空间</h2>
       <div className="project-menu-list">
         <button

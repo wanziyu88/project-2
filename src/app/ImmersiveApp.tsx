@@ -1,5 +1,6 @@
+import { ForestBrandMark } from "@/components/layout/ForestHomeIcons";
 import { projectMembers } from "@/utils/projectMembers";
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Toaster, toast } from "sonner";
 import {
   Tree,
@@ -21,7 +22,7 @@ import { ProjectDialog } from "@/components/project/ProjectDialog";
 import { RightPanel } from "@/components/project/RightPanel";
 import { PetMessages } from "@/components/project/PetMessages";
 import { usePetTime } from "@/components/project/usePetTime";
-import { companionOf } from "@/utils/companion";
+import { companionOf, forestCompanion } from "@/utils/companion";
 import { CompanionPanel } from "@/components/project/CompanionPanel";
 import { WorldProgress } from "@/components/project/WorldProgress";
 import { DeliverablesPage, MembersPage } from "@/pages/SecondaryPages";
@@ -44,9 +45,23 @@ export default function ImmersiveApp() {
   usePetTime();
   const [chatDrafts, setChatDrafts] = useState<Record<string, string>>({});
   const [petDirty, setPetDirty] = useState(false);
-  const [chat, setChat] = useState<{ project: string; target: string } | null>(null);
+  const [chat, setChat] = useState<{ project: string; target: string } | null>(
+    null,
+  );
   const [calendarDate, setCalendarDate] = useState("");
-  const [active, setActive] = useState<PanelId | null>(null),
+  const [active, setActive] = useState<PanelId | null>(() => {
+      const p = new URLSearchParams(location.search).get("panel");
+      return [
+        "tasks",
+        "pet",
+        "projects",
+        "account",
+        "team",
+        "results",
+      ].includes(p || "")
+        ? (p as PanelId)
+        : null;
+    }),
     [createProject, setCreateProject] = useState(false),
     [reset, setReset] = useState(0),
     [resultTab, setResultTab] = useState("progress"),
@@ -101,12 +116,74 @@ export default function ImmersiveApp() {
     }, 8000);
     return () => clearTimeout(t);
   }, [hint]);
+  const restoringUrl = useRef(false);
+  useEffect(() => {
+    const restore = () => {
+      restoringUrl.current = true;
+      const params = new URLSearchParams(location.search);
+      const id = params.get("project");
+      if (
+        params.get("space") === "team" &&
+        data.projects.some((p) => p.id === id)
+      )
+        ui.setProject(id!);
+      else ui.goPersonal();
+      const p = params.get("panel");
+      setActive(
+        ["tasks", "pet", "projects", "account", "team", "results"].includes(
+          p || "",
+        )
+          ? (p as PanelId)
+          : null,
+      );
+      queueMicrotask(() => {
+        restoringUrl.current = false;
+      });
+    };
+    restore();
+    window.addEventListener("popstate", restore);
+    return () => window.removeEventListener("popstate", restore);
+  }, [data.projects]);
+  useEffect(() => {
+    if (restoringUrl.current) return;
+    const url = new URL(location.href);
+    const previousSpace = url.searchParams.get("space");
+    const previousProject = url.searchParams.get("project");
+    url.searchParams.set("space", personal ? "personal" : "team");
+    if (!personal && project) url.searchParams.set("project", project.id);
+    else url.searchParams.delete("project");
+    if (active) url.searchParams.set("panel", active);
+    else url.searchParams.delete("panel");
+    if (url.href !== location.href) {
+      const navigation = previousSpace !== url.searchParams.get("space") || previousProject !== url.searchParams.get("project");
+      if (navigation) history.pushState(null, "", url);
+      else history.replaceState(null, "", url);
+    }
+  }, [personal, project?.id, active]);
   function selectProject(id: string) {
     setChat(null);
     ui.setProject(id);
     setActive(null);
   }
   function panel(id: PanelId) {
+    if (id === "account") {
+      const member = data.members.find(({ id }) => id === "lin");
+      return (
+        <div className="forest-account">
+          <strong>{member?.name ?? "个人空间"}</strong>
+          <p>本地演示账号</p>
+          <button
+            className="primary-button"
+            onClick={() => {
+              ui.goPersonal();
+              setActive(null);
+            }}
+          >
+            返回个人森林
+          </button>
+        </div>
+      );
+    }
     if (id === "projects")
       return (
         <WorkspaceMenu
@@ -213,15 +290,29 @@ export default function ImmersiveApp() {
           data={data}
           active={active === "pet"}
           onDirty={setPetDirty}
-          onMessages={project ? () => { setActive(null); setChat({ project: project.id, target: "lin" }); } : undefined}
-          onPersonal={personal ? undefined : () => { ui.goPersonal(); setActive("pet"); }}
+          onMessages={
+            project
+              ? () => {
+                  setActive(null);
+                  setChat({ project: project.id, target: "lin" });
+                }
+              : undefined
+          }
+          onPersonal={
+            personal
+              ? undefined
+              : () => {
+                  ui.goPersonal();
+                  setActive("pet");
+                }
+          }
         />
       );
     return null;
   }
   return (
     <main
-      className={`world-shell ${active ? "has-panel" : ""}`}
+      className={`world-shell ${personal ? "world-forest-home" : ""} ${active ? "has-panel" : ""}`}
       aria-label="GridTogether 协作空间"
     >
       <Suspense
@@ -235,7 +326,12 @@ export default function ImmersiveApp() {
         {personal ? (
           <PersonalForest
             embedded
-            pet={companionOf(data, data.members.find((member) => member.id === "lin")!)}
+            pet={forestCompanion(
+              companionOf(
+                data,
+                data.members.find((member) => member.id === "lin")!,
+              ),
+            )}
             interactionBlocked={!!active || !!ui.taskId || ui.creatingTask}
             workspaceRecords={data.forestMemories?.lin ?? []}
             onRecordsChange={workspaceService.saveForestRecords}
@@ -250,25 +346,52 @@ export default function ImmersiveApp() {
             data={data}
             tasks={tasks}
             reset={reset}
-            chatTarget={chat?.project === project?.id ? chat?.target : undefined}
-            onSelect={(target) => { if (project) setChat({ project: project.id, target }); }}
+            chatTarget={
+              chat?.project === project?.id ? chat?.target : undefined
+            }
+            onSelect={(target) => {
+              if (project) setChat({ project: project.id, target });
+            }}
           />
         )}
       </Suspense>
+      {!personal && <header className="workspace-brand-header">
+        <a className="world-brand workspace-brand-link" href={import.meta.env.BASE_URL} aria-label="GridTogether，返回落地页" title="返回落地页">
+          <ForestBrandMark /><strong translate="no">GridTogether</strong>
+        </a>
+      </header>}
       {!personal && project && chat?.project === project.id && (
-        <PetMessages key={project.id} project={project} data={data} target={chat.target}
-          drafts={chatDrafts} onDraft={(key, value) => setChatDrafts((drafts) => ({ ...drafts, [key]: value }))}
-          onTarget={(target) => setChat(target ? { project: project.id, target } : null)} />
+        <PetMessages
+          key={project.id}
+          project={project}
+          data={data}
+          target={chat.target}
+          drafts={chatDrafts}
+          onDraft={(key, value) =>
+            setChatDrafts((drafts) => ({ ...drafts, [key]: value }))
+          }
+          onTarget={(target) =>
+            setChat(target ? { project: project.id, target } : null)
+          }
+        />
       )}
-      <WeeklyProgress
-        tasks={tasks}
-        projects={data.projects}
-        onOpen={() => setActive("tasks")}
-      />
+      {!personal && (
+        <WeeklyProgress
+          tasks={tasks}
+          projects={data.projects}
+          onOpen={() => setActive("tasks")}
+        />
+      )}
       <FloatingWorkspace
         active={active}
         onActive={(id) => {
-          if (active === "pet" && id !== "pet" && petDirty && !window.confirm("放弃未保存的精灵外观？")) return;
+          if (
+            active === "pet" &&
+            id !== "pet" &&
+            petDirty &&
+            !window.confirm("放弃未保存的精灵外观？")
+          )
+            return;
           setActive(id);
         }}
         blocked={!!ui.taskId || ui.creatingTask || createProject || !!chat}
@@ -277,7 +400,7 @@ export default function ImmersiveApp() {
       >
         {panel}
       </FloatingWorkspace>
-      {hint && (
+      {!personal && hint && (
         <div className="world-intro" role="status">
           <span>
             鼠标移到边缘，展开你的工具

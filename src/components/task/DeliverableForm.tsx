@@ -1,3 +1,5 @@
+import { useRef } from "react";
+import { useUnsavedChanges } from "@/utils/useUnsavedChanges";
 import { useState } from "react";
 import { toast } from "sonner";
 import {
@@ -19,16 +21,21 @@ export function DeliverableForm({
   onBusy: (busy: boolean) => void;
 }) {
   const current = task;
+  const [error, setError] = useState("");
+  const editor = useRef<HTMLTextAreaElement>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
   const [content, setContent] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [mode, setMode] = useState<"text" | "link" | "file">("text");
   const [busy, setLocalBusy] = useState(false);
+  useUnsavedChanges(!!content.trim() || !!file);
   const setBusy = (value: boolean) => {
     setLocalBusy(value);
     onBusy(value);
   };
   async function submit() {
     if (!task) return;
+    setError("");
     setBusy(true);
     try {
       let value = content.trim();
@@ -60,6 +67,12 @@ export function DeliverableForm({
       toast.success("成果已保存！你的贡献让小世界更完整了。");
       close();
     } catch (e) {
+      setError(
+        e instanceof TypeError
+          ? "请输入完整、有效的成果链接"
+          : (e as Error).message,
+      );
+      (mode === "file" ? fileInput.current : editor.current)?.focus();
       toast.error(
         e instanceof TypeError
           ? "请输入完整、有效的成果链接"
@@ -129,6 +142,9 @@ export function DeliverableForm({
               <span>{file ? file.name : "选择文件，保存在当前浏览器"}</span>
               <small>支持任意格式 · 最大 20 MB</small>
               <input
+                ref={fileInput}
+                aria-invalid={!!error}
+                aria-describedby={error ? "deliverable-error" : undefined}
                 aria-label="选择成果文件"
                 type="file"
                 onChange={(e) => setFile(e.target.files?.[0] || null)}
@@ -136,6 +152,9 @@ export function DeliverableForm({
             </label>
           ) : (
             <textarea
+              ref={editor}
+              aria-invalid={!!error}
+              aria-describedby={error ? "deliverable-error" : undefined}
               aria-label="成果内容"
               value={content}
               onChange={(e) => setContent(e.target.value)}
@@ -146,6 +165,11 @@ export function DeliverableForm({
               }
               rows={3}
             />
+          )}
+          {error && (
+            <p id="deliverable-error" className="form-error" role="alert">
+              {error}
+            </p>
           )}
           <button
             disabled={busy}

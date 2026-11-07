@@ -19,3 +19,7 @@ export function companionOf(data: Workspace, member: Member): Companion {
     }
   );
 }
+
+export function forestCompanion(pet: Companion): Companion {
+  return pet.forestAppearanceSet ? pet : { ...pet, shape: "jelly", color: "#ed62b5", accessory: "none" };
+}

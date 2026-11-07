@@ -1,7 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, type MutableRefObject } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import {
-  Box3, Matrix4, Quaternion,
+  Box3, Matrix4, Quaternion, Float32BufferAttribute,
   BoxGeometry,
   CylinderGeometry,
   ConeGeometry,
@@ -11,12 +11,14 @@ import {
   SphereGeometry,
   InstancedMesh,
   MeshStandardMaterial,
+  MeshBasicMaterial,
   Color,
   Object3D,
   Vector3,
 } from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { buildPlotParts, type Part, type Shape } from "./forestAssets";
+import { Billboard } from "@react-three/drei";
+import { HOME_TERRACE_HEIGHT, buildHomePlotParts, buildPlotParts, type Part, type Shape } from "./forestAssets";
 import { ForestProximity, type ProximityValues } from "./ForestProximity";
 import { ForestSelection } from "./ForestSelection";
 import { introSchedule, type IntroUnit } from "./forestIntro";
@@ -29,7 +31,23 @@ import { growthScale, impactStyle } from "./forestPresentation";
 import { plotCenter, type ForestMemory } from "./forestState";
 
 const windAxis = new Vector3(0, 0, 1);
+function makeTileGeometry(low: Color, high: Color) {
+  const box = new BoxGeometry(1, 1, 1);
+  const positions = box.attributes.position;
+  const colors: number[] = [];
+  const tint = new Color();
+  for (let i = 0; i < positions.count; i++) {
+    const t = (positions.getX(i) - positions.getZ(i) + 1) * .5;
+    tint.copy(low).lerp(high, t);
+    colors.push(tint.r / high.r, tint.g / high.g, tint.b / high.b);
+  }
+  box.setAttribute("color", new Float32BufferAttribute(colors, 3));
+  return box;
+}
+
 export const geometry = {
+  tile: makeTileGeometry(new Color("#89e9d4"), new Color("#b1e9e4")),
+  pinkTile: makeTileGeometry(new Color("#ffaedd"), new Color("#ffd9fc")),
   box: new RoundedBoxGeometry(1, 1, 1, 1, 0.025),
   trunk: new CylinderGeometry(0.39, 0.5, 1, 7),
   cone: new ConeGeometry(0.5, 1, 8),
@@ -50,8 +68,18 @@ const waterMaterial = new MeshStandardMaterial({
   metalness: 0.06,
 });
 const leafMaterial = material.clone();
+const tileMaterial = new MeshBasicMaterial({ vertexColors: true, toneMapped: false });
+const homeCache = new WeakMap<ForestMemory, { full: Part[]; far: Part[] }>();
 const cache = new Map<ForestMemory, { full: Part[]; far: Part[] }>();
-function partsFor(r: ForestMemory, detail: boolean) {
+function partsFor(r: ForestMemory, detail: boolean, home = false) {
+  if (home) {
+    let parts = homeCache.get(r);
+    if (!parts) {
+      parts = { full: buildHomePlotParts(r, true), far: buildHomePlotParts(r, false) };
+      homeCache.set(r, parts);
+    }
+    return detail ? parts.full : parts.far;
+  }
   // Bounded cache is only an optimization; deterministic reconstruction survives eviction.
   if (cache.size > 700) cache.clear();
   let hit = cache.get(r);
@@ -160,7 +188,7 @@ function PartBatch({
       ref={mesh}
       args={[
         geometry[shape],
-        shape === "water"
+        shape === "tile" || shape === "pinkTile" ? tileMaterial : shape === "water"
           ? waterMaterial
           : shape === "crown" || shape === "leaf"
             ? leafMaterial
@@ -220,14 +248,15 @@ function ForestPet({ pet, records, origin, animation, motion, paused }: {
   paused: boolean;
 }) {
   const ref = useRef<Group>(null);
+  const shadow = useRef<Group>(null);
   const travel = useRef({ from: "", to: "", time: 0, height: .45, duration: .8 });
   const terrain = useMemo(() => {
     const sites: PetSite[] = [];
     const obstacles: Box3[] = [];
     for (const record of records) {
       const [cx, cz] = plotCenter(record);
-      const h = impactStyle(record).height + .008;
-      const local = partsFor(record, true).slice(3).map((part) => {
+      const h = impactStyle(record).height * HOME_TERRACE_HEIGHT + .008;
+      const local = partsFor(record, true, true).slice(3).filter((part) => part.shape !== "tile" && part.shape !== "pinkTile").map((part) => {
         const mesh = geometry[part.shape];
         if (!mesh.boundingBox) mesh.computeBoundingBox();
         return mesh.boundingBox!.clone().applyMatrix4(new Matrix4().compose(
@@ -251,11 +280,16 @@ function ForestPet({ pet, records, origin, animation, motion, paused }: {
     if (!group) return;
     const a = animation.current;
     group.visible = !paused && (a.cancelled || a.elapsed > a.introEnd);
+    if (shadow.current) shadow.current.visible = group.visible;
     if (!group.visible) return;
     const { sites, obstacles } = terrain;
     const state = travel.current;
     const from = sites.find((site) => site.id === state.from) ?? sites[0];
-    if (!from) { group.position.set(-origin[0], .108, -origin[1]); return; }
+    if (!from) {
+      group.position.set(-origin[0], .108, -origin[1]);
+      if (shadow.current) shadow.current.position.set(-origin[0], .012, -origin[1]);
+      return;
+    }
     state.from = from.id;
     let to = sites.find((site) => site.id === state.to);
     if (motion) state.time += Math.min(dt, .05);
@@ -294,10 +328,22 @@ function ForestPet({ pet, records, origin, animation, motion, paused }: {
     if (to) point.lerp(position(to), t);
     const bounce = !motion ? 0 : to ? 4 * state.height * t * (1 - t) : sites.length === 1 ? .05 * Math.max(0, Math.sin(state.time * 5)) : 0;
     const stretch = to && motion ? Math.sin(t * Math.PI * 2) * .10 : 0;
-    group.position.set(point.x - origin[0], point.y + bounce + .108 * (1 + stretch), point.z - origin[1]);
-    group.scale.set(.45 * (1 - stretch * .6), .45 * (1 + stretch), .45 * (1 - stretch * .6));
+    group.position.set(point.x - origin[0], point.y + bounce + .10 * (1 + stretch), point.z - origin[1]);
+    if (shadow.current) {
+      shadow.current.position.set(point.x - origin[0], point.y + .016, point.z - origin[1]);
+      shadow.current.scale.setScalar(1 - Math.min(.28, bounce * .34));
+    }
+    group.scale.set(.55 * (1 - stretch * .6), .55 * (1 + stretch), .55 * (1 - stretch * .6));
   });
-  return <group ref={ref} scale={.45}><CompanionBody pet={pet} /></group>;
+  return <>
+    <group ref={shadow} visible={false}>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} scale={[.17, .10, 1]}>
+        <circleGeometry args={[1, 32]} />
+        <meshBasicMaterial color="#58bdb4" transparent opacity={.52} depthWrite={false} />
+      </mesh>
+    </group>
+    <group ref={ref} scale={.55} visible={false}><Billboard><CompanionBody pet={pet} jelly /></Billboard></group>
+  </>;
 }
 
 export function PersonalForestScene({
@@ -357,7 +403,7 @@ export function PersonalForestScene({
     const units = new Map<string, IntroUnit>();
     for (const r of records) {
       const [x, z] = plotCenter(r);
-      for (const part of partsFor(r, true)) {
+      for (const part of partsFor(r, true, embedded)) {
         if (!part.intro || units.has(part.intro.unit)) continue;
         const anchor = new Vector3(
           x - origin[0] + part.intro.pivot[0],
@@ -409,7 +455,7 @@ export function PersonalForestScene({
       const near =
         detailed &&
         (records.length < 45 || Math.hypot(cx - lodX, cz - lodZ) < 3.2);
-      for (const part of partsFor(r, near)) {
+      for (const part of partsFor(r, near, embedded)) {
         const shape = !near && part.shape === "crown" ? "rock" : part.shape;
         const rendered = {
           ...part,
@@ -442,7 +488,7 @@ export function PersonalForestScene({
       }
     }
     return grouped;
-  }, [signature, origin[0], origin[1], detailed, lodX, lodZ, selectedId]);
+  }, [signature, origin[0], origin[1], detailed, lodX, lodZ, selectedId, embedded]);
   const cx = center[0] - origin[0],
     cz = center[1] - origin[1];
   const lightTarget = useMemo(() => new Object3D(), []);
@@ -456,7 +502,7 @@ export function PersonalForestScene({
       <directionalLight
         position={[cx - 6, 11, cz + 7]}
         target={lightTarget}
-        intensity={2.4}
+        intensity={embedded ? 1.65 : 2.4}
         color={embedded ? "#fffaf2" : "#fff4d9"}
         castShadow
         shadow-mapSize={[1024, 1024]}
@@ -480,7 +526,7 @@ export function PersonalForestScene({
         receiveShadow
       >
         <planeGeometry args={[240, 240]} />
-        {embedded ? <shadowMaterial color="#345e52" transparent opacity={0.13} /> : <meshStandardMaterial color="#eef2e6" roughness={1} />}
+        {embedded ? <shadowMaterial color="#345e52" transparent opacity={0.11} /> : <meshStandardMaterial color="#eef2e6" roughness={1} />}
       </mesh>
       <ForestProximity
         records={records}
@@ -502,6 +548,7 @@ export function PersonalForestScene({
         ) : null,
       )}
       <ForestSelection
+        home={embedded}
         geometry={geometry}
         target={records.find((r) => r.id === selectedId) ?? null}
         origin={origin}

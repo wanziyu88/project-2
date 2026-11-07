@@ -1,9 +1,9 @@
 import { Box3, Color, Euler, Matrix4, Quaternion, Vector3 } from "three";
 import { impactStyle } from "./forestPresentation";
-import { random, type ForestMemory, type TreeKind } from "./forestState";
+import { hash, random, type ForestMemory, type TreeKind } from "./forestState";
 
 export type Shape =
-  "box" | "trunk" | "cone" | "crown" | "rock" | "leaf" | "cap" | "water";
+  "pinkTile" | "tile" | "box" | "trunk" | "cone" | "crown" | "rock" | "leaf" | "cap" | "water";
 export type V3 = [number, number, number];
 export type Part = {
   intro?: { unit: string; pivot: V3; ground: boolean };
@@ -570,6 +570,59 @@ export function buildPlotParts(r: ForestMemory, detail = true): Part[] {
     part.s[2] *= fz;
   }
   return b.parts;
+}
+
+export const HOME_TERRACE_HEIGHT = .56;
+
+/** Personal homepage finish. The original geometry recipes also power standalone previews. */
+export function buildHomePlotParts(record: ForestMemory, detail = true): Part[] {
+  const parts = buildPlotParts(record, detail);
+  const [base, rim] = parts;
+  const pink = hash(record.id) % 9 === 0;
+  const topColor = pink ? "#ffd9fc" : "#b1e9e4";
+  base.color = "#edf5f3";
+  rim.color = "#faffff";
+  const surface: Part = {
+    ...rim,
+    shape: pink ? "pinkTile" : "tile",
+    color: topColor,
+    p: [rim.p[0], rim.p[1] + rim.s[1] / 2 + .003, rim.p[2]],
+    s: [Math.max(.1, rim.s[0] - .035), .007, Math.max(.1, rim.s[2] - .035)],
+  };
+  for (const part of parts.slice(2)) {
+    if (part.plantRoot && ["crown", "cone", "leaf"].includes(part.shape)) {
+      const tone = new Color(part.color).getHSL({ h: 0, s: 0, l: 0 }).l;
+      part.color = new Color("#74b7a3").lerp(new Color("#c3e7d8"), tone).getStyle();
+    } else if (part.shape === "trunk" || (part.plantRoot && part.shape === "box")) {
+      part.color = "#d1c4b7";
+    } else if (part.shape === "water") {
+      part.color = "#a6e2df";
+    } else {
+      part.color = new Color(part.color).lerp(new Color("#c0dfd3"), .58).getStyle();
+    }
+  }
+  parts.push(surface);
+  if (detail) {
+    const h = rim.p[1] + rim.s[1] / 2 + .01;
+    const x = rim.s[0] * .33, z = rim.s[2] * .31;
+    for (let i = 0; i < 3; i++) {
+      parts.push({
+        ...rim, shape: "rock", color: i === 1 ? "#d7e7e3" : "#a6d4c3",
+        p: [x - i * .095, h + .018, z - (i % 2) * .055],
+        s: [.037 + .009 * i, .022 + .004 * i, .04],
+      });
+    }
+  }
+  const drop = impactStyle(record).height * (1 - HOME_TERRACE_HEIGHT);
+  base.p[1] *= HOME_TERRACE_HEIGHT;
+  base.s[1] *= HOME_TERRACE_HEIGHT;
+  for (const part of parts.slice(1)) part.p[1] -= drop;
+  // Intro pivots are shared by a plot's related layers.
+  for (const pivot of new Set(parts.flatMap(({ intro }) => intro ? [intro.pivot] : []))) {
+    pivot[1] = Math.max(0, pivot[1] - drop);
+  }
+  for (const part of parts) if (part.plantRoot) part.plantRoot[1] -= drop;
+  return parts;
 }
 
 export function boundsForParts(parts: Part[]) {

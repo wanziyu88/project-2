@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { toast } from "sonner";
 import type { Companion, Workspace } from "@/types";
-import { companionOf } from "@/utils/companion";
+import { companionOf, forestCompanion } from "@/utils/companion";
 import {
   emptyCare,
   levels,
@@ -44,10 +44,11 @@ export function CompanionPanel({
   onDirty?: (value: boolean) => void;
   onMessages?: () => void;
 }) {
-  const pet = companionOf(
+  const savedPet = companionOf(
     data,
     data.members.find((member) => member.id === "lin")!,
   );
+  const pet = onPersonal ? savedPet : forestCompanion(savedPet);
   const [tab, setTab] = useState(0);
   const [draft, setDraft] = useState<Partial<Companion>>({});
   const [quantity, setQuantity] = useState(1);
@@ -113,7 +114,7 @@ export function CompanionPanel({
       {active && (
         <div className="pet-preview-hit" onDoubleClick={() => playPet("pet")}>
           <Suspense fallback={<p>正在唤醒精灵…</p>}>
-            <PetPreview pet={preview} active={active} />
+            <PetPreview pet={preview} active={active} jelly />
           </Suspense>
         </div>
       )}

@@ -8,10 +8,12 @@ function Animated({
   pet,
   active,
   engineer,
+  jelly,
 }: {
   pet: Companion;
   active: boolean;
   engineer: boolean;
+  jelly: boolean;
 }) {
   const ref = useRef<Group>(null),
     start = useRef(-Infinity),
@@ -51,7 +53,7 @@ function Animated({
   });
   return (
     <group ref={ref}>
-      <CompanionBody pet={pet} engineer={engineer} />
+      <CompanionBody pet={pet} engineer={engineer} jelly={jelly} />
     </group>
   );
 }
@@ -59,10 +61,12 @@ export default function PetPreview({
   pet,
   active,
   engineer = false,
+  jelly = false,
 }: {
   pet: Companion;
   active: boolean;
   engineer?: boolean;
+  jelly?: boolean;
 }) {
   return (
     <div className="pet-preview">
@@ -83,7 +87,7 @@ export default function PetPreview({
       >
         <ambientLight intensity={2} />
         <directionalLight position={[2, 3, 4]} intensity={2} />
-        <Animated pet={pet} active={active} engineer={engineer} />
+        <Animated pet={pet} active={active} engineer={engineer} jelly={jelly} />
       </Canvas>
     </div>
   );

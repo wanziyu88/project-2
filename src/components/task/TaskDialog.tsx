@@ -1,3 +1,5 @@
+import { dateKey } from "./TaskCalendar";
+import { useUnsavedChanges } from "@/utils/useUnsavedChanges";
 import { projectMembers } from "@/utils/projectMembers";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -50,7 +52,7 @@ function TaskEditor({
   const [weight, setWeight] = useState(task?.weight || 2);
   const [priority, setPriority] = useState(task?.priority || "medium");
   const [deadline, setDeadline] = useState(
-    task?.deadline || new Date().toISOString().slice(0, 10),
+    task?.deadline || dateKey(new Date()),
   );
   const [scheduleStart, setScheduleStart] = useState(
     task?.scheduleStart || initialDate,
@@ -63,6 +65,9 @@ function TaskEditor({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [hasEdits, setHasEdits] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  useUnsavedChanges(hasEdits);
+
   const members = projectMembers(
     data.projects.find((p) => p.id === projectId),
     data.members,
@@ -72,12 +77,17 @@ function TaskEditor({
     : members[0]?.id || "";
   const current = data.tasks.find((t) => t.id === task?.id) || task;
   function save() {
-    if (!title.trim()) {
-      toast.error("请填写任务名称");
-      return;
-    }
-    if (!deadline) {
-      toast.error("请选择截止日期");
+    const next: Record<string, string> = {};
+    if (!title.trim()) next.title = "请填写任务名称";
+    if (!deadline) next.deadline = "请选择截止日期";
+    if (!projectId) next.project = "请选择所属项目";
+    if (scheduleStart && scheduleEnd && scheduleEnd < scheduleStart)
+      next.schedule = "结束日期不能早于开始日期";
+    setErrors(next);
+    if (Object.keys(next).length) {
+      requestAnimationFrame(() =>
+        document.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(),
+      );
       return;
     }
     try {
@@ -154,6 +164,10 @@ function TaskEditor({
             <label>
               所属团队项目
               <select
+                aria-invalid={!!errors.project}
+                aria-describedby={
+                  errors.project ? "task-project-error" : undefined
+                }
                 value={projectId}
                 onChange={(e) => setProjectId(e.target.value)}
                 required
@@ -169,6 +183,15 @@ function TaskEditor({
                     </option>
                   ))}
               </select>
+              {errors.project && (
+                <span
+                  id="task-project-error"
+                  className="form-error"
+                  role="alert"
+                >
+                  {errors.project}
+                </span>
+              )}
             </label>
           ) : (
             <p className="form-help">
@@ -189,19 +212,42 @@ function TaskEditor({
               <input
                 type="date"
                 min={scheduleStart}
+                aria-invalid={!!errors.schedule}
+                aria-describedby={
+                  errors.schedule ? "task-schedule-error" : undefined
+                }
                 value={scheduleEnd}
                 onChange={(e) => setScheduleEnd(e.target.value)}
               />
+              {errors.schedule && (
+                <span
+                  id="task-schedule-error"
+                  className="form-error"
+                  role="alert"
+                >
+                  {errors.schedule}
+                </span>
+              )}
             </label>
           </div>
           <label>
             任务名称
             <input
+              id="task-title"
+              name="title"
+              autoComplete="off"
+              aria-invalid={!!errors.title}
+              aria-describedby={errors.title ? "task-title-error" : undefined}
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="我们接下来要做什么？"
               maxLength={100}
             />
+            {errors.title && (
+              <span id="task-title-error" className="form-error" role="alert">
+                {errors.title}
+              </span>
+            )}
           </label>
           <label>
             任务说明
@@ -231,9 +277,23 @@ function TaskEditor({
               截止日期
               <input
                 type="date"
+                name="deadline"
+                aria-invalid={!!errors.deadline}
+                aria-describedby={
+                  errors.deadline ? "task-deadline-error" : undefined
+                }
                 value={deadline}
                 onChange={(e) => setDeadline(e.target.value)}
               />
+              {errors.deadline && (
+                <span
+                  id="task-deadline-error"
+                  className="form-error"
+                  role="alert"
+                >
+                  {errors.deadline}
+                </span>
+              )}
             </label>
             <label>
               任务大小

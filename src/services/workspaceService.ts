@@ -24,6 +24,7 @@ import type {
   SceneTemplate,
 } from "@/types";
 import { migrateCalendar } from "./calendarMigration";
+import { assignCalendarColors } from "@/utils/calendarColors";
 import { createSeed } from "./seed";
 import { progressOf } from "@/utils/progress";
 import { sceneConfig } from "@/scene/sceneConfig";
@@ -91,6 +92,7 @@ function load(): Workspace {
           }
         }
         const migration =
+          value.projects.some((p: Project) => !p.calendarColor) ||
           value.sceneProgressRevision !== 1 ||
           value.calendarRevision !== 2 ||
           forestMigration ||
@@ -308,6 +310,7 @@ function normalize(value: Workspace) {
     };
   }
   migrateCalendar(value);
+  assignCalendarColors(value.projects);
   migrateConstruction(value);
   value.schemaRevision = WORKSPACE_REVISION;
   syncPersonalForest(value);
@@ -331,6 +334,7 @@ if (typeof window !== "undefined") window.addEventListener("storage", (event) =>
   } catch { /* Keep the current readable snapshot. */ }
 });
 function commit(next: Workspace, sync = true) {
+  assignCalendarColors(next.projects);
   if (sync) {
     syncConstruction(next);
     syncPersonalForest(next);
@@ -642,7 +646,7 @@ export const workspaceService = {
     if (changes.accessory === "halo" && pet.completedTaskIds.length < 3)
       throw Error("完成并提交 3 项不同任务的成果后解锁光环。");
     if (changes.shape && !shapes.some(([id]) => id === changes.shape)) throw Error("未知形态。");
-    Object.assign(pet, { ...changes, shape: changes.shape ?? pet.shape, name: changes.name.trim() });
+    Object.assign(pet, { ...changes, shape: changes.shape ?? pet.shape, name: changes.name.trim(), forestAppearanceSet: true });
     commit(next, false);
   },
   petCompanion() {

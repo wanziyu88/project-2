@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   FolderSimple,
+  User,
+  PauseCircle,
   CalendarBlank,
   Users,
   FlowerLotus,
@@ -11,15 +13,15 @@ import {
   ArrowsOut,
   ArrowsIn,
 } from "@phosphor-icons/react";
-export type PanelId =
-  "projects" | "tasks" | "team" | "results" | "pet" | "settings";
-const baseEntries = [
-  { id: "projects", label: "项目与场景", Icon: FolderSimple },
-  { id: "tasks", label: "团队日历", Icon: CalendarBlank },
-  { id: "team", label: "团队成员", Icon: Users },
-  { id: "results", label: "团队成果", Icon: FlowerLotus },
-  { id: "pet", label: "我的精灵", Icon: Sparkle },
+import { ForestHomeIcon } from "./ForestHomeIcons";
 
+export type PanelId =
+  "projects" | "tasks" | "team" | "results" | "pet" | "settings" | "account";
+const commonEntries = [
+  { id: "tasks", label: "日历", Icon: CalendarBlank },
+  { id: "pet", label: "精灵", Icon: PauseCircle },
+  { id: "projects", label: "项目", Icon: FolderSimple },
+  { id: "account", label: "个人账号", Icon: User },
 ] as const;
 export function FloatingWorkspace({
   children,
@@ -36,18 +38,14 @@ export function FloatingWorkspace({
   projectName: string;
   personal?: boolean;
 }) {
-  const entries = baseEntries.map((e) => ({
-    ...e,
-    label: personal
-      ? (
-          {
-            tasks: "我的日历",
-            team: "我的团队项目",
-            results: "我的成果与进度",
-          } as Partial<Record<PanelId, string>>
-        )[e.id] || e.label
-      : e.label,
-  }));
+  const entries = personal
+    ? commonEntries
+    : ([
+        ...commonEntries.slice(0, 3),
+        { id: "team", label: "团队成员", Icon: Users },
+        { id: "results", label: "团队成果", Icon: FlowerLotus },
+        commonEntries[3],
+      ] as const);
   const [pinned, setPinned] = useState(false),
     [wide, setWide] = useState(false);
   const openTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
@@ -71,7 +69,12 @@ export function FloatingWorkspace({
     if (current.current.blocked) return;
     if (!fix && current.current.pinned && current.current.active !== id) return;
     onActive(id);
-    if (fix) setPinned(true);
+    if (fix) {
+      setPinned(true);
+      requestAnimationFrame(() =>
+        panel.current?.focus({ preventScroll: true }),
+      );
+    }
   }
   function close() {
     cancel();
@@ -129,13 +132,16 @@ export function FloatingWorkspace({
   }, [active]);
   return (
     <>
-      <nav className="world-navigation" aria-label="工作区工具">
+      <nav
+        className="forest-home-nav unified-workspace-nav"
+        aria-label="工作区工具"
+      >
         {entries.map(({ id, label, Icon }) => (
           <div
             key={id}
             className={`edge-zone edge-${id}`}
             onPointerEnter={(e) => {
-              if (e.pointerType !== "mouse") return;
+              if (personal || e.pointerType !== "mouse") return;
               cancel();
               openTimer.current = setTimeout(() => open(id), 180);
             }}
@@ -150,11 +156,20 @@ export function FloatingWorkspace({
               aria-controls={`panel-${id}`}
               aria-expanded={active === id}
               onFocus={() => {
-                if (!ignoreFocus.current) open(id);
+                /* Focus alone keeps navigation stable; activate with Enter or Space. */
               }}
-              onClick={() => open(id, true)}
+              onClick={() => (active === id && pinned ? close() : open(id, true))}
+              title={label}
             >
-              <Icon size={22} weight={active === id ? "duotone" : "regular"} />
+              {["tasks", "pet", "projects", "account"].includes(id) ? (
+                <ForestHomeIcon id={id} />
+              ) : (
+                <Icon
+                  aria-hidden="true"
+                  size={24}
+                  weight={active === id ? "duotone" : "regular"}
+                />
+              )}
               <span>{label}</span>
               {id === "projects" && <small>{projectName}</small>}
             </button>
@@ -166,7 +181,10 @@ export function FloatingWorkspace({
       )}
       <div
         ref={panel}
-        className={`floating-panel panel-${active || "none"} ${wide ? "panel-wide" : ""}`}
+        tabIndex={-1}
+        role="region"
+        aria-label={entries.find((e) => e.id === active)?.label}
+        className={`floating-panel forest-home-panel unified-workspace-panel panel-${active || "none"} ${wide ? "panel-wide" : ""}`}
         hidden={!active}
         onPointerEnter={cancel}
         onPointerLeave={leave}
@@ -223,7 +241,10 @@ export function FloatingWorkspace({
             </section>
           ))}
         </div>
-        <footer className="floating-footer" hidden={active === "projects"}>
+        <footer
+          className="floating-footer"
+          hidden={personal || active === "projects"}
+        >
           {pinned ? "已固定，可安心操作" : "移开收起 · 点击图钉固定"}
         </footer>
       </div>

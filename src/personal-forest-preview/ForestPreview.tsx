@@ -95,6 +95,9 @@ function load() {
 }
 import type { Companion } from "@/types";
 
+import { ForestBrandMark } from "@/components/layout/ForestHomeIcons";
+
+const FOREST_HOME: [number, number] = [-1.4, -1.4];
 const HOME: [number, number] = [0.5, 0.5];
 export default function ForestPreview({
   embedded = false,
@@ -113,6 +116,7 @@ export default function ForestPreview({
   onCreateTask?: () => void;
   reset?: number;
 }) {
+  const home = embedded ? FOREST_HOME : HOME;
   const [loaded] = useState(() =>
       embedded
         ? {
@@ -145,11 +149,15 @@ export default function ForestPreview({
     [command, setCommand] = useState<CameraCommand>({
       serial: 0,
       type: "home",
-      point: HOME,
+      point: home,
     });
   useForestHoverSound(
     hoveredId,
-    view.mode === "overview" && !selectedId && !listOpen && !toolsOpen && !interactionBlocked,
+    view.mode === "overview" &&
+      !selectedId &&
+      !listOpen &&
+      !toolsOpen &&
+      !interactionBlocked,
   );
   const [stats, setStats] = useState<ForestStats>({
       fps: 0,
@@ -187,7 +195,7 @@ export default function ForestPreview({
   useEffect(() => {
     if (embedded) {
       choose(null);
-      issue("home", HOME);
+      issue("home", home);
     }
   }, [reset]);
   const index = useMemo(() => indexMemories(records), [records]);
@@ -270,7 +278,12 @@ export default function ForestPreview({
       setViewport({ width: innerWidth, height: innerHeight });
     const visibility = () => setPageVisible(!document.hidden);
     const escape = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
+      if (
+        e.key === "Escape" &&
+        !interactionBlocked &&
+        !document.querySelector('[data-slot="dialog-content"]') &&
+        (selectedId || listOpen || toolsOpen)
+      ) {
         choose(null);
         setToolsOpen(false);
         setListOpen(false);
@@ -285,7 +298,7 @@ export default function ForestPreview({
       document.removeEventListener("visibilitychange", visibility);
       window.removeEventListener("keydown", escape);
     };
-  }, [choose]);
+  }, [choose, interactionBlocked, selectedId, listOpen, toolsOpen]);
   useEffect(() => {
     if (selectedId) card.current?.focus({ preventScroll: true });
   }, [selectedId]);
@@ -383,6 +396,9 @@ export default function ForestPreview({
       : {};
   return (
     <div className={`forest-preview ${embedded ? "forest-embedded" : ""}`}>
+      {embedded && (
+        <p className="forest-fixed-title">Drag to Explore Past Projects</p>
+      )}
       <div
         className="forest-canvas"
         ref={canvasHost}
@@ -418,7 +434,7 @@ export default function ForestPreview({
             <ForestCamera
               command={command}
               proximityValues={proximityValues}
-              home={HOME}
+              home={home}
               selected={selected}
               visible={visible}
               onView={setView}
@@ -429,7 +445,12 @@ export default function ForestPreview({
             <PersonalForestScene
               embedded={embedded}
               pet={embedded ? pet : undefined}
-              petPaused={interactionBlocked || listOpen || toolsOpen || view.mode !== "overview"}
+              petPaused={
+                interactionBlocked ||
+                listOpen ||
+                toolsOpen ||
+                view.mode !== "overview"
+              }
               key={sceneEpoch}
               records={visible}
               origin={view.origin}
@@ -451,11 +472,10 @@ export default function ForestPreview({
       </div>
       {embedded ? (
         <header className="forest-heading">
-          <div className="world-brand">
-            <strong>
-              GridTogether<span>.</span>
-            </strong>
-          </div>
+          <a className="world-brand workspace-brand-link" href={import.meta.env.BASE_URL} aria-label="GridTogether，返回落地页" title="返回落地页">
+            <ForestBrandMark />
+            <strong translate="no">GridTogether</strong>
+          </a>
         </header>
       ) : (
         <header className="forest-heading">
@@ -469,25 +489,27 @@ export default function ForestPreview({
           <p>每一份完成，都在这里生长。</p>
         </header>
       )}
-      <div className="forest-top-actions">
-        {!embedded && (
-          <span className="forest-preview-label">独立场景预览</span>
-        )}
-        <button
-          className={`forest-record-button ${listOpen ? "active" : ""}`}
-          aria-expanded={listOpen}
-          aria-controls="forest-record-list"
-          onClick={() => {
-            setListOpen(!listOpen);
-            setToolsOpen(false);
-            choose(null);
-          }}
-        >
-          <List size={18} />
-          <span>任务记忆</span>
-          <b>{records.length}</b>
-        </button>
-      </div>
+      {
+        <div className="forest-top-actions">
+          {!embedded && (
+            <span className="forest-preview-label">独立场景预览</span>
+          )}
+          <button
+            className={`forest-record-button ${embedded ? "forest-archive-access" : ""} ${listOpen ? "active" : ""}`}
+            aria-expanded={listOpen}
+            aria-controls="forest-record-list"
+            onClick={() => {
+              setListOpen(!listOpen);
+              setToolsOpen(false);
+              choose(null);
+            }}
+          >
+            <List size={18} />
+            <span>任务记忆</span>
+            <b>{records.length}</b>
+          </button>
+        </div>
+      }
       {!records.length && (
         <div className="forest-empty">
           <Tree size={32} weight="light" />
@@ -499,57 +521,65 @@ export default function ForestPreview({
           </button>
         </div>
       )}
-      <div className="forest-place-label">
-        <span className="forest-dot" />{" "}
-        {embedded ? "个人森林" : stress ? "性能验收森林" : "林小满的示例森林"}
-        <span>
-          {projects.length} 个项目 · {records.length} 份记忆
-        </span>
-      </div>
-      <nav className="forest-dock" aria-label="森林浏览工具">
-        <button
-          title="回到起点"
-          aria-label="回到起点"
-          onClick={() => issue("home", HOME)}
-        >
-          <Crosshair size={19} />
-        </button>
-        <button
-          className="forest-latest"
-          disabled={!records.length}
-          onClick={() => {
-            if (records.length) {
-              choose(null);
-              issue("focus", plotCenter(records[records.length - 1]));
-            }
-          }}
-        >
-          <ArrowUpRight size={18} />
-          <span>定位最新</span>
-        </button>
-        {!embedded && (
-          <>
-            {" "}
-            <i />
+      {!embedded && (
+        <>
+          <div className="forest-place-label">
+            <span className="forest-dot" />{" "}
+            {embedded
+              ? "个人森林"
+              : stress
+                ? "性能验收森林"
+                : "林小满的示例森林"}
+            <span>
+              {projects.length} 个项目 · {records.length} 份记忆
+            </span>
+          </div>
+          <nav className="forest-dock" aria-label="森林浏览工具">
             <button
-              aria-label="预览设置"
-              title="预览设置"
-              aria-expanded={toolsOpen}
+              title="回到起点"
+              aria-label="回到起点"
+              onClick={() => issue("home", HOME)}
+            >
+              <Crosshair size={19} />
+            </button>
+            <button
+              className="forest-latest"
+              disabled={!records.length}
               onClick={() => {
-                setToolsOpen(!toolsOpen);
-                setListOpen(false);
+                if (records.length) {
+                  choose(null);
+                  issue("focus", plotCenter(records[records.length - 1]));
+                }
               }}
             >
-              <SlidersHorizontal size={19} />
+              <ArrowUpRight size={18} />
+              <span>定位最新</span>
             </button>
-          </>
-        )}
-      </nav>
-      <p className="forest-gesture-hint">
-        <span>拖动平移</span>
-        <span>{selected ? "关闭卡片返回总览" : "固定浏览尺度"}</span>
-        <span>点击地块查看</span>
-      </p>
+            {!embedded && (
+              <>
+                {" "}
+                <i />
+                <button
+                  aria-label="预览设置"
+                  title="预览设置"
+                  aria-expanded={toolsOpen}
+                  onClick={() => {
+                    setToolsOpen(!toolsOpen);
+                    setListOpen(false);
+                  }}
+                >
+                  <SlidersHorizontal size={19} />
+                </button>
+              </>
+            )}
+          </nav>
+          <p className="forest-gesture-hint">
+            <span>拖动平移</span>
+            <span>{selected ? "关闭卡片返回总览" : "固定浏览尺度"}</span>
+            <span>点击地块查看</span>
+          </p>
+        </>
+      )}
       {listOpen && (
         <aside
           id="forest-record-list"
