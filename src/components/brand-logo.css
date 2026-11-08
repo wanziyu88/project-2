@@ -1,0 +1,13 @@
+.gridtogether-logo {
+  display: block;
+  width: clamp(140px, 16vw, 218px);
+  max-width: 100%;
+  height: auto;
+  flex-shrink: 0;
+  object-fit: contain;
+}
+.project-menu .gridtogether-logo,
+.sidebar .gridtogether-logo { width: 190px; }
+@media (max-width: 650px) {
+  .gridtogether-logo { width: 150px; }
+}

@@ -1,3 +1,4 @@
+import { BrandLogo } from "@/components/BrandLogo";
 import { Component, useEffect, useRef, useState, type ReactNode } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
@@ -192,8 +193,7 @@ export default function CabinPreview() {
             selectView("default");
           }}
         >
-          <span className="cabin-brand-icon">♧</span> GridTogether
-          <span className="cabin-brand-dot">.</span>
+          <BrandLogo />
         </a>
         <span className="cabin-edition">
           场景工坊 <i /> 03

@@ -1,3 +1,4 @@
+import { BrandLogo } from "@/components/BrandLogo";
 import { RESET_STICKERS } from "../scene/boxhouse/stickerPlacement";
 import {
   Component,
@@ -200,10 +201,7 @@ export default function BoxHousePreview() {
     >
       <header className="bh-header">
         <div className="bh-brand">
-          <HouseSimple size={25} weight="light" />
-          <span>
-            GridTogether<span className="bh-dot">.</span>
-          </span>
+          <BrandLogo />
           <span className="bh-divider" />
           <span className="bh-workshop-name">箱屋工坊</span>
         </div>

@@ -1,4 +1,4 @@
-import { Tree } from "@phosphor-icons/react";
+import { BrandLogo } from "@/components/BrandLogo";
 import type { Workspace } from "@/types";
 import { personalProgress, personalTasks } from "@/utils/personalProgress";
 export function PersonalProgress({ data }: { data: Workspace }) {
@@ -24,8 +24,7 @@ export function PersonalProgress({ data }: { data: Workspace }) {
         </div>
       </div>
       <h2>
-        <Tree size={22} />
-        GridTogether
+        <BrandLogo />
       </h2>
       <p className="form-help">
         {tasks.length

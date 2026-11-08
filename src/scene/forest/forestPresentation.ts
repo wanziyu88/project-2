@@ -33,7 +33,7 @@ export function overviewPose(
 ): ForestPose {
   return {
     center: [...center],
-    width: narrow ? 8 : 13,
+    width: narrow ? 24 : 26,
     yaw: OVERVIEW_YAW,
     elevation: OVERVIEW_ELEVATION,
     targetY: 1.1,

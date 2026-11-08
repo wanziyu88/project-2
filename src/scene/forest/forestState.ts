@@ -39,6 +39,8 @@ export type TaskMemoryInput = {
   outcome: string;
 };
 export type ForestMemory = TaskMemoryInput & {
+  mapVersion?: 1;
+  mapEdges?: boolean[];
   impact?: Impact;
   visualVersion?: 2;
   id: string;

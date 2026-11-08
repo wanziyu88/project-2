@@ -1,3 +1,4 @@
+import { BrandLogo } from "@/components/BrandLogo";
 import {
   Buildings,
   Tree,
@@ -8,7 +9,6 @@ import {
   ArrowUpRight,
 } from "@phosphor-icons/react";
 import type { Project, Workspace } from "@/types";
-import { sceneConfig } from "@/scene/sceneConfig";
 import { personalTasks } from "@/utils/personalProgress";
 const icons = { treehouse: Tree, dollhouse: House, pond: Waves };
 function ProjectChoices({
@@ -34,9 +34,9 @@ function ProjectChoices({
           >
             <Icon size={25} weight="duotone" />
             <span>
-              <strong>{p.name}</strong>
+              <strong>{p.id === "sprout" ? "枫眠谷" : p.name}</strong>
               <small>
-                {p.teamName} · {sceneConfig[template].name}
+                {p.teamName}
               </small>
             </span>
             {selected === p.id ? (
@@ -68,12 +68,8 @@ export function WorkspaceMenu({
   return (
     <div className="project-menu">
       <a className="world-brand" href={import.meta.env.BASE_URL} aria-label="GridTogether，返回落地页">
-        <Tree size={25} />
-        <strong>
-          GridTogether<span>.</span>
-        </strong>
+        <BrandLogo />
       </a>
-      <h2 className="space-group-heading">个人空间</h2>
       <div className="project-menu-list">
         <button
           className={personal ? "selected" : ""}
@@ -88,7 +84,7 @@ export function WorkspaceMenu({
           {personal && <Check size={17} />}
         </button>
       </div>
-      <details><summary>已归档项目</summary>{data.projects.filter(p=>p.archived).map(p=><div key={p.id} style={{padding:12}}><strong>{p.name}</strong>{data.tasks.filter(t=>t.projectId===p.id).map(t=><p key={t.id}>✓ {t.title}</p>)}</div>)}</details>
+      <details><summary>已归档项目</summary>{data.projects.filter(p=>p.archived).map(p=><div key={p.id} style={{padding:12}}><strong>{p.id === "sprout" ? "枫眠谷" : p.name}</strong>{data.tasks.filter(t=>t.projectId===p.id).map(t=><p key={t.id}>✓ {t.title}</p>)}</div>)}</details>
       <h2 className="space-group-heading">团队项目</h2>
       <ProjectChoices
         projects={data.projects.filter(p=>!p.archived)}

@@ -1,3 +1,4 @@
+import { BrandLogo } from "@/components/BrandLogo";
 import {
   SquaresFour,
   CheckCircle,
@@ -36,10 +37,7 @@ export function Sidebar({ onCreate }: { onCreate: () => void }) {
           ui.setView("overview");
         }}
       >
-        <span className="brand-mark">
-          <SquaresFour size={25} weight="fill" />
-        </span>
-        GridTogether<span className="brand-dot">.</span>
+        <BrandLogo />
       </a>
       <div className="team-switch">
         <span className="team-symbol">

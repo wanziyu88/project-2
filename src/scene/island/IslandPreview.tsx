@@ -1,3 +1,4 @@
+import { BrandLogo } from "@/components/BrandLogo";
 import {
   Component,
   Suspense,
@@ -167,10 +168,7 @@ export default function IslandPreview() {
     >
       <header className="island-header">
         <div className="island-brand">
-          <Waves size={25} weight="light" />
-          <span>
-            GridTogether<span className="brand-dot">.</span>
-          </span>
+          <BrandLogo />
           <i />
           <span className="workshop-label">场景工坊</span>
         </div>

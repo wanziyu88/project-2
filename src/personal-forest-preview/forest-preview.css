@@ -1050,3 +1050,26 @@
 .forest-embedded .forest-task-card h2 { font-size: 22px; line-height: 1.4; }
 .forest-record-row { content-visibility: auto; contain-intrinsic-size: auto 76px; }
 @media (max-width:650px) { .forest-archive-access { left: 14px; bottom: max(16px, env(safe-area-inset-bottom)); } }
+
+.forest-fixed-title { z-index: auto; }
+.forest-hint-text {
+  position: relative;
+  z-index: 3;
+  pointer-events: auto;
+  border: 0;
+  padding: 0;
+  background: linear-gradient(90deg, #afafaf, #a2d0c6 63%);
+  background-clip: text;
+  color: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+.forest-hint-text:focus-visible {
+  outline: 2px solid #538b84;
+  outline-offset: 6px;
+  border-radius: 4px;
+}
+
+/* The canvas covers the hint; its transparent empty area still passes pointer input. */
+.forest-fixed-title { z-index: 0; }
+.forest-hint-text { z-index: auto; }

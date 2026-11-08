@@ -1,3 +1,5 @@
+import { BrandLogo } from "@/components/BrandLogo";
+import { reconcileForestMap, presentForestMap, type ForestMapLayout } from "../scene/forest/forestMapLayout";
 import {
   Component,
   useCallback,
@@ -95,9 +97,8 @@ function load() {
 }
 import type { Companion } from "@/types";
 
-import { ForestBrandMark } from "@/components/layout/ForestHomeIcons";
 
-const FOREST_HOME: [number, number] = [-1.4, -1.4];
+const FOREST_HOME: [number, number] = [2, 8];
 const HOME: [number, number] = [0.5, 0.5];
 export default function ForestPreview({
   embedded = false,
@@ -116,6 +117,7 @@ export default function ForestPreview({
   onCreateTask?: () => void;
   reset?: number;
 }) {
+  const [exploreHintVisible, setExploreHintVisible] = useState(true);
   const home = embedded ? FOREST_HOME : HOME;
   const [loaded] = useState(() =>
       embedded
@@ -178,11 +180,27 @@ export default function ForestPreview({
     () => (stress ? createForestFixtures(500) : []),
     [stress],
   );
-  const records = embedded
+  const sourceRecords = embedded
     ? workspaceRecords
     : stress
       ? stressRecords
       : saved.records;
+  const mapKey = `gridtogether:forest-map:v3:${embedded ? "workspace" : "preview"}`;
+  const mapState = useRef<ForestMapLayout | undefined>(undefined);
+  const records = useMemo(() => {
+    if (!mapState.current && !stress) {
+      try { mapState.current = JSON.parse(localStorage.getItem(mapKey) ?? "null") ?? undefined; } catch { /* Old records remain untouched if layout cache is invalid. */ }
+    }
+    const layout = reconcileForestMap(sourceRecords, stress ? undefined : mapState.current);
+    if (!stress) mapState.current = layout;
+    return presentForestMap(sourceRecords, layout);
+  }, [sourceRecords, stress, mapKey]);
+  useEffect(() => {
+    if (stress || !mapState.current) return;
+    try { localStorage.setItem(mapKey, JSON.stringify(mapState.current)); } catch {
+      setWarning("地图位置暂未保存；历史任务不受影响。");
+    }
+  }, [records, stress, mapKey]);
   const currentState = embedded
     ? { records: workspaceRecords, mode: "empty" as const }
     : saved;
@@ -396,8 +414,8 @@ export default function ForestPreview({
       : {};
   return (
     <div className={`forest-preview ${embedded ? "forest-embedded" : ""}`}>
-      {embedded && (
-        <p className="forest-fixed-title">Drag to Explore Past Projects</p>
+      {embedded && exploreHintVisible && (
+        <p className="forest-fixed-title" style={{ opacity: view.mode === "overview" ? 1 : 0, visibility: view.mode === "overview" ? "visible" : "hidden", transition: "opacity 120ms" }} aria-hidden={view.mode !== "overview"}><button type="button" className="forest-hint-text" aria-label="Drag to Explore Past Projects，点击隐藏提示" onClick={() => setExploreHintVisible(false)}>Drag to Explore Past Projects</button></p>
       )}
       <div
         className="forest-canvas"
@@ -442,7 +460,7 @@ export default function ForestPreview({
               onHover={setHoveredId}
               motion={motion}
             />
-            <PersonalForestScene
+            <PersonalForestScene allRecords={records}
               embedded={embedded}
               pet={embedded ? pet : undefined}
               petPaused={
@@ -473,14 +491,13 @@ export default function ForestPreview({
       {embedded ? (
         <header className="forest-heading">
           <a className="world-brand workspace-brand-link" href={import.meta.env.BASE_URL} aria-label="GridTogether，返回落地页" title="返回落地页">
-            <ForestBrandMark />
-            <strong translate="no">GridTogether</strong>
+            <BrandLogo />
           </a>
         </header>
       ) : (
         <header className="forest-heading">
           <div className="forest-brand">
-            <Tree size={18} weight="duotone" /> GRIDTOGETHER{" "}
+            <BrandLogo />
             <span>/ 个人空间</span>
           </div>
           <h1>

@@ -1,32 +1,28 @@
-import React, { useState, useRef } from "react";
+import { BrandLogo } from "@/components/BrandLogo";
+import React, { useState, useRef, lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import { Dialog } from "radix-ui";
 import { ArrowRight, List, X } from "@phosphor-icons/react";
-import { LandingArtwork } from "./LandingArtwork";
-import cabin from "./assets/cabin.png";
-import box from "./assets/case.png";
-import island from "./assets/island.png";
-import logoCircle from "./assets/imgEllipse266.svg";
-import logoStar from "./assets/imgLine50.svg";
+const LiveArtwork = lazy(() => import("./LiveArtwork").then(m => ({ default: m.LiveArtwork })));
 import "./landing.css";
 const workspace = `${import.meta.env.BASE_URL}?space=personal`;
 const worlds = [
   {
     name: "枫眠谷",
     members: 4,
-    image: cabin,
+    template: "treehouse" as const,
     text: "A woodland retreat, from winding steps to a cabin in the trees.",
   },
   {
     name: "方寸之间",
     members: 3,
-    image: box,
+    template: "dollhouse" as const,
     text: "A miniature case home, from its shell to the smallest details.",
   },
   {
     name: "椰风屿",
     members: 5,
-    image: island,
+    template: "pond" as const,
     text: "A coastal world, from the beach to the water and palms.",
   },
 ];
@@ -47,11 +43,7 @@ function LandingPage() {
       <section className="hero">
         <header className="header">
           <a className="brand" href="#top">
-            <span className="brand-symbol" aria-hidden="true">
-              <img src={logoCircle} alt="" />
-              <img src={logoStar} alt="" />
-            </span>{" "}
-            GridTogether
+            <BrandLogo />
           </a>
           <button
             className="menu-toggle"
@@ -117,7 +109,7 @@ function LandingPage() {
           role="img"
           aria-label="White low-poly trees on mint and pink miniature blocks"
         >
-          <LandingArtwork className="relative h-full w-full" />
+          <Suspense fallback={<span className="model-loading">Loading forest…</span>}><LiveArtwork /></Suspense>
         </div>
       </section>
       <section id="features" className="section features">
@@ -182,11 +174,7 @@ function LandingPage() {
           {worlds.map((world) => (
             <article key={world.name}>
               <div className="world-image">
-                <img
-                  src={world.image}
-                  alt={world.name + " scene preview"}
-                  loading="lazy"
-                />
+                <Suspense fallback={<span className="model-loading">Loading scene…</span>}><LiveArtwork template={world.template} /></Suspense>
               </div>
               <div className="world-title">
                 <h3>{world.name}</h3>
@@ -238,11 +226,7 @@ function LandingPage() {
       </section>
       <footer>
         <a href="#top" className="brand">
-          <span className="brand-symbol" aria-hidden="true">
-            <img src={logoCircle} alt="" />
-            <img src={logoStar} alt="" />
-          </span>{" "}
-          GridTogether
+          <BrandLogo />
         </a>
         <a href="#features">Features</a>
         <a href="#worlds">Explore Worlds</a>

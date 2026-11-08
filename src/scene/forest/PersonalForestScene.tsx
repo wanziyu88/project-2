@@ -1,3 +1,4 @@
+import { MAP_HEIGHT, mapSurfaceHeight } from "./forestMapLayout";
 import { useLayoutEffect, useMemo, useRef, type MutableRefObject } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import {
@@ -12,6 +13,7 @@ import {
   InstancedMesh,
   MeshStandardMaterial,
   MeshBasicMaterial,
+  MeshPhysicalMaterial,
   Color,
   Object3D,
   Vector3,
@@ -49,9 +51,9 @@ export const geometry = {
   tile: makeTileGeometry(new Color("#89e9d4"), new Color("#b1e9e4")),
   pinkTile: makeTileGeometry(new Color("#ffaedd"), new Color("#ffd9fc")),
   box: new RoundedBoxGeometry(1, 1, 1, 1, 0.025),
-  trunk: new CylinderGeometry(0.39, 0.5, 1, 7),
-  cone: new ConeGeometry(0.5, 1, 8),
-  crown: new IcosahedronGeometry(1, 1),
+  trunk: new CylinderGeometry(0.39, 0.5, 1, 16),
+  cone: new ConeGeometry(0.5, 1, 24),
+  crown: new SphereGeometry(1, 20, 12),
   rock: new DodecahedronGeometry(1, 0),
   leaf: new OctahedronGeometry(1, 0),
   cap: new SphereGeometry(1, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2),
@@ -60,7 +62,7 @@ export const geometry = {
 const material = new MeshStandardMaterial({
   color: "white",
   roughness: 0.94,
-  flatShading: true,
+  flatShading: false,
 });
 const waterMaterial = new MeshStandardMaterial({
   color: "white",
@@ -68,7 +70,7 @@ const waterMaterial = new MeshStandardMaterial({
   metalness: 0.06,
 });
 const leafMaterial = material.clone();
-const tileMaterial = new MeshBasicMaterial({ vertexColors: true, toneMapped: false });
+const tileMaterial = new MeshPhysicalMaterial({ roughness: .2, transmission: .35, thickness: .12, ior: 1.4, metalness: 0, clearcoat: .35 });
 const homeCache = new WeakMap<ForestMemory, { full: Part[]; far: Part[] }>();
 const cache = new Map<ForestMemory, { full: Part[]; far: Part[] }>();
 function partsFor(r: ForestMemory, detail: boolean, home = false) {
@@ -90,6 +92,7 @@ function partsFor(r: ForestMemory, detail: boolean, home = false) {
   return detail ? hit.full : hit.far;
 }
 type AnimationState = {
+  trail: Map<string,number>;
   elapsed: number;
   introEnd: number;
   delays: Map<string, number>;
@@ -128,11 +131,11 @@ function PartBatch({
       dummy.scale.multiplyScalar(factor);
     }
     const proximity = animation.current.proximity.current.get(p.id)?.scale ?? 1;
-    if (proximity !== 1) {
+    if (proximity !== 1 && !p.intro?.ground) {
       const pivot = (p as Part & { pivot: [number, number] }).pivot;
       dummy.position.x = pivot[0] + (dummy.position.x - pivot[0]) * proximity;
       dummy.position.z = pivot[1] + (dummy.position.z - pivot[1]) * proximity;
-      dummy.position.y *= proximity;
+      dummy.position.y = MAP_HEIGHT + (dummy.position.y - MAP_HEIGHT) * proximity;
       dummy.scale.multiplyScalar(proximity);
     }
     if (p.plantRoot && p.id === animation.current.windId) {
@@ -163,6 +166,18 @@ function PartBatch({
   useFrame(() => {
     if (!mesh.current) return;
     const a = animation.current;
+    if(shape === "tile" || shape === "pinkTile") {
+      for(let i=0;i<parts.length;i++) {
+        const p=parts[i] as Part & {tileKey?:string};
+        const stamp=p.tileKey ? a.trail.get(p.tileKey) : undefined;
+        const age=stamp===undefined?1:a.elapsed-stamp;
+        const mix=age<.1?age/.1:age<.25?1:Math.max(0,1-(age-.25)/.65);
+        color.set(p.color).lerp(new Color("#F2B8D6"),mix);
+        mesh.current.setColorAt(i,color);
+      }
+      if(mesh.current.instanceColor)mesh.current.instanceColor.needsUpdate=true;
+      for(const [key,time] of a.trail) if(a.elapsed-time>.9)a.trail.delete(key);
+    }
     const active =
       (!a.cancelled && a.elapsed < 2.3) ||
       (!!a.born && a.birth < 0.65) ||
@@ -240,113 +255,79 @@ function Meter({
 type PetSite = { id: string; x: number; y: number; z: number; cx: number; cz: number };
 
 function ForestPet({ pet, records, origin, animation, motion, paused }: {
-  pet: Companion;
-  records: ForestMemory[];
-  origin: [number, number];
-  animation: MutableRefObject<AnimationState>;
-  motion: boolean;
-  paused: boolean;
+  pet: Companion; records: ForestMemory[]; origin: [number,number];
+  animation: MutableRefObject<AnimationState>; motion: boolean; paused: boolean;
 }) {
-  const ref = useRef<Group>(null);
-  const shadow = useRef<Group>(null);
-  const travel = useRef({ from: "", to: "", time: 0, height: .45, duration: .8 });
-  const terrain = useMemo(() => {
-    const sites: PetSite[] = [];
-    const obstacles: Box3[] = [];
-    for (const record of records) {
-      const [cx, cz] = plotCenter(record);
-      const h = impactStyle(record).height * HOME_TERRACE_HEIGHT + .008;
-      const local = partsFor(record, true, true).slice(3).filter((part) => part.shape !== "tile" && part.shape !== "pinkTile").map((part) => {
-        const mesh = geometry[part.shape];
-        if (!mesh.boundingBox) mesh.computeBoundingBox();
-        return mesh.boundingBox!.clone().applyMatrix4(new Matrix4().compose(
-          new Vector3(...part.p), new Quaternion(...part.q), new Vector3(...part.s),
-        ));
-      });
-      for (const box of local)
-        obstacles.push(box.clone().expandByScalar(.12).translate(new Vector3(cx, 0, cz)));
-      const candidates = [[.31,.31],[-.31,.31],[.31,-.31],[-.31,-.31],[0,.33],[.33,0]];
-      for (const [dx, dz] of candidates) {
-        const x = dx * record.plot.w, z = dz * record.plot.d;
-        if (local.some((box) => box.max.y > h && box.clone().expandByScalar(.14).containsPoint(new Vector3(x, h + .12, z)))) continue;
-        sites.push({ id: record.id, x: cx + x, y: h, z: cz + z, cx, cz });
-        break;
-      }
+  const ref=useRef<Group>(null);
+  const terrain=useMemo(()=>mapTerrain(records),[records]);
+  const travel=useRef({from:"",to:"",time:0,previous:""});
+  useFrame((_,dt)=>{
+    if(!ref.current) return;
+    const a=animation.current, state=travel.current;
+    ref.current.visible=!paused && (a.cancelled || a.elapsed>a.introEnd);
+    if(!ref.current.visible || !motion) { a.trail.clear(); return; }
+    const from=terrain.get(state.from) ?? [...terrain.values()].find(t=>!t.blocked);
+    if(!from) return;
+    state.from=from.key;
+    state.time+=Math.min(dt,.05);
+    if(!state.to && state.time>.45) {
+      const options=[...terrain.values()].filter(t=>!t.blocked && Math.abs(t.x-from.x)+Math.abs(t.z-from.z)<.51 && t.key!==from.key);
+      const candidates=options.filter(t=>t.key!==state.previous);
+      const next=(candidates.length?candidates:options)[Math.floor(Math.random()*(candidates.length||options.length))];
+      if(next) {state.to=next.key;state.time=0;}
     }
-    return { sites, obstacles };
-  }, [records]);
-  useFrame((_, dt) => {
-    const group = ref.current;
-    if (!group) return;
-    const a = animation.current;
-    group.visible = !paused && (a.cancelled || a.elapsed > a.introEnd);
-    if (shadow.current) shadow.current.visible = group.visible;
-    if (!group.visible) return;
-    const { sites, obstacles } = terrain;
-    const state = travel.current;
-    const from = sites.find((site) => site.id === state.from) ?? sites[0];
-    if (!from) {
-      group.position.set(-origin[0], .108, -origin[1]);
-      if (shadow.current) shadow.current.position.set(-origin[0], .012, -origin[1]);
-      return;
-    }
-    state.from = from.id;
-    let to = sites.find((site) => site.id === state.to);
-    if (motion) state.time += Math.min(dt, .05);
-    if (to && state.time >= state.duration) {
-      state.from = to.id;
-      state.to = "";
-      state.time = 0;
-      return;
-    }
-    if (!to && state.time > 1.8) {
-      state.time = 0;
-      const near = sites.filter((site) => site.id !== from.id)
-        .sort((one, two) => Math.hypot(one.x - from.x, one.z - from.z) - Math.hypot(two.x - from.x, two.z - from.z));
-      for (const next of near.slice(0, 5)) {
-        if (Math.hypot(next.x - from.x, next.z - from.z) > 5) continue;
-        const clear = [.5, .85, 1.2].find((height) => {
-          for (let i = 1; i < 20; i++) {
-            const t = i / 20;
-            const point = new Vector3(from.x + (next.x - from.x) * t,
-              from.y + (next.y - from.y) * t + 4 * height * t * (1 - t) + .13,
-              from.z + (next.z - from.z) * t);
-            if (obstacles.some((box) => box.containsPoint(point))) return false;
-          }
-          return true;
-        });
-        if (!clear) continue;
-        to = next; state.to = next.id; state.height = clear; break;
-      }
-    }
-    const position = (site: PetSite) => {
-      const scale = a.proximity.current.get(site.id)?.scale ?? 1;
-      return new Vector3(site.cx + (site.x - site.cx) * scale, site.y * scale, site.cz + (site.z - site.cz) * scale);
-    };
-    const t = to && motion ? Math.min(1, state.time / state.duration) : 0;
-    const point = position(from);
-    if (to) point.lerp(position(to), t);
-    const bounce = !motion ? 0 : to ? 4 * state.height * t * (1 - t) : sites.length === 1 ? .05 * Math.max(0, Math.sin(state.time * 5)) : 0;
-    const stretch = to && motion ? Math.sin(t * Math.PI * 2) * .10 : 0;
-    group.position.set(point.x - origin[0], point.y + bounce + .10 * (1 + stretch), point.z - origin[1]);
-    if (shadow.current) {
-      shadow.current.position.set(point.x - origin[0], point.y + .016, point.z - origin[1]);
-      shadow.current.scale.setScalar(1 - Math.min(.28, bounce * .34));
-    }
-    group.scale.set(.55 * (1 - stretch * .6), .55 * (1 + stretch), .55 * (1 - stretch * .6));
+    const to=terrain.get(state.to), t=to?Math.min(1,state.time/.55):0;
+    const x=from.x+((to?.x??from.x)-from.x)*t, z=from.z+((to?.z??from.z)-from.z)*t;
+    const y=from.y+((to?.y??from.y)-from.y)*t;
+    if(to) a.trail.set(t<.5?from.key:to.key,a.elapsed);
+    ref.current.position.set(x-origin[0],y+.11+Math.sin(t*Math.PI)*.22,z-origin[1]);
+    if(t===1) {state.previous=from.key;state.from=state.to;state.to="";state.time=0;}
   });
-  return <>
-    <group ref={shadow} visible={false}>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} scale={[.17, .10, 1]}>
-        <circleGeometry args={[1, 32]} />
-        <meshBasicMaterial color="#58bdb4" transparent opacity={.52} depthWrite={false} />
-      </mesh>
-    </group>
-    <group ref={ref} scale={.55} visible={false}><Billboard><CompanionBody pet={pet} jelly /></Billboard></group>
-  </>;
+  return <group ref={ref} scale={.55}><Billboard><CompanionBody pet={pet} jelly /></Billboard></group>;
+}
+type MapCell={key:string;x:number;z:number;y:number;blocked:boolean;road?:boolean};
+const cellKey=(x:number,z:number)=>`${Math.round(x*2)},${Math.round((z-.25)*2)}`;
+function mapTerrain(records:ForestMemory[]) {
+  const cells=new Map<string,MapCell>();
+  const groups=new Map<string,MapCell[]>();
+  for(const r of records) {
+    const [cx,cz]=plotCenter(r);
+    const group=groups.get(r.projectId)??[];
+    for(const p of partsFor(r,true,true).filter(p=>p.intro?.ground)) {
+      const x=cx+p.p[0],z=cz+p.p[2],key=cellKey(x,z);
+      const cell={key,x,z,y:p.p[1]+p.s[1]/2,blocked:Math.abs(x-cx)<.26 && Math.abs(z-cz)<.51};
+      cells.set(key,cell);group.push(cell);
+    }
+    groups.set(r.projectId,group);
+  }
+  const islands=[...groups.values()];
+  for(let i=1;i<islands.length;i++) {
+    let pair:[MapCell,MapCell]|undefined, distance=Infinity;
+    for(const a of islands[i].filter(c=>!c.blocked)) for(const b of islands.slice(0,i).flat().filter(c=>!c.blocked)) {
+      const d=Math.abs(a.x-b.x)+Math.abs(a.z-b.z);
+      if(d<distance){distance=d;pair=[a,b];}
+    }
+    if(!pair) continue;
+    const [from,to]=pair;let x=from.x,z=from.z;
+    for(let n=0;n<1000 && (Math.abs(x-to.x)>.01||Math.abs(z-to.z)>.01);n++) {
+      if(Math.abs(x-to.x)>.01)x+=Math.sign(to.x-x)*.5;else z+=Math.sign(to.z-z)*.5;
+      const key=cellKey(x,z);
+      if(!cells.has(key)) cells.set(key,{key,x,z,y:.12,blocked:false,road:true});
+    }
+  }
+  return cells;
+}
+function ForestRoads({records,origin,animation}:{records:ForestMemory[];origin:[number,number];animation:MutableRefObject<AnimationState>}) {
+  const parts=useMemo(()=>[...mapTerrain(records).values()].filter(c=>c.road).map(c=>({
+    id:c.key,shape:"tile" as Shape,color:"#B8DED5",p:[c.x-origin[0],c.y/2,c.z-origin[1]] as [number,number,number],
+    s:[.492,c.y,.492] as [number,number,number],q:[0,0,0,1] as [number,number,number,number],
+    tileKey:c.key,intro:{unit:c.key,pivot:[c.x-origin[0],0,c.z-origin[1]] as [number,number,number],ground:true}
+  })),[records,origin]);
+  return parts.length?<PartBatch shape="tile" parts={parts} animation={animation}/>:null;
 }
 
 export function PersonalForestScene({
+  allRecords,
   embedded = false,
   pet,
   petPaused = false,
@@ -365,6 +346,7 @@ export function PersonalForestScene({
   onStats,
   introCancelled,
 }: {
+  allRecords?: ForestMemory[];
   embedded?: boolean;
   pet?: Companion;
   petPaused?: boolean;
@@ -384,6 +366,7 @@ export function PersonalForestScene({
   onStats?: (s: ForestStats) => void;
 }) {
   const animation = useRef<AnimationState>({
+    trail: new Map(),
     elapsed: 0,
     introEnd: 0,
     delays: new Map(),
@@ -442,7 +425,7 @@ export function PersonalForestScene({
     if (introCancelled.current || !motion) a.cancelled = true;
     if (!motion) a.birth = 1;
   }, -2);
-  const signature = records.map((r) => r.id + ":" + r.impact).join("|");
+  const signature = records.map((r) => `${r.id}:${r.impact}:${r.plot.x}:${r.plot.z}`).join("|");
   const detailed = viewWidth < 19;
   const lodX = Math.round(center[0]),
     lodZ = Math.round(center[1]);
@@ -456,9 +439,10 @@ export function PersonalForestScene({
         detailed &&
         (records.length < 45 || Math.hypot(cx - lodX, cz - lodZ) < 3.2);
       for (const part of partsFor(r, near, embedded)) {
-        const shape = !near && part.shape === "crown" ? "rock" : part.shape;
+        const shape = part.shape;
         const rendered = {
           ...part,
+          tileKey: part.intro?.ground ? cellKey(cx+part.p[0],cz+part.p[2]) : undefined,
           shape,
           intro: part.intro
             ? {
@@ -535,7 +519,8 @@ export function PersonalForestScene({
         values={proximityValues}
       />
       <ForestGrid center={center} origin={origin} />
-      {pet && <ForestPet pet={pet} records={records} origin={origin} animation={animation}
+      <ForestRoads records={allRecords ?? records} origin={origin} animation={animation} />
+      {pet && <ForestPet pet={pet} records={allRecords ?? records} origin={origin} animation={animation}
         motion={motion} paused={petPaused} />}
       {(Object.keys(batches) as Shape[]).map((shape) =>
         batches[shape].length ? (

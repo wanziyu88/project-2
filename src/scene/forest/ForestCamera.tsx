@@ -248,7 +248,11 @@ export function ForestCamera({
       pointers.delete(e.pointerId);
       if (existed && !moved && !multi && e.type === "pointerup") {
         const p = coords(e);
-        live.current.onSelect(hit(p.x, p.y), [p.x, p.y]);
+        const picked = hit(p.x, p.y);
+        const hint = canvas.closest(".forest-preview")?.querySelector<HTMLButtonElement>(".forest-hint-text");
+        const rect = hint?.getBoundingClientRect();
+        if (!picked && rect && e.clientX >= rect.left && e.clientX <= rect.right && e.clientY >= rect.top && e.clientY <= rect.bottom) hint?.click();
+        else live.current.onSelect(picked, [p.x, p.y]);
       }
       if (canvas.hasPointerCapture(e.pointerId))
         canvas.releasePointerCapture(e.pointerId);

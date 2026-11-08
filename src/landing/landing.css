@@ -488,3 +488,11 @@ h1,h2 { text-wrap: balance; }
   .header { flex-wrap: wrap; gap: 8px; padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
   .header nav { z-index: 5; }
 }
+
+.header .login { font-size: clamp(14px, 1.25vw, 24px); padding: 6px 24px; line-height: 1.2; min-height: 36px; }
+.world-image canvas { display: block; }
+
+.live-artwork { width: 100%; height: 100%; position: relative; }
+.live-artwork canvas { display: block; }
+.world-image .live-artwork { pointer-events: none; }
+.model-loading { display:flex; width:100%; height:100%; align-items:center; justify-content:center; color:#548b7e; font-size:14px; }

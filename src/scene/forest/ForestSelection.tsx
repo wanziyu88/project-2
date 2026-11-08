@@ -6,6 +6,7 @@ import {
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
+  MeshPhysicalMaterial,
   Vector2,
   Vector3,
   type BufferGeometry,
@@ -41,10 +42,10 @@ export function ForestSelection({
       for (const part of home ? buildHomePlotParts(target) : buildPlotParts(target)) {
         const mesh = new Mesh(
           geometry[part.shape],
-          part.shape === "tile" || part.shape === "pinkTile" ? new MeshBasicMaterial({ color: part.color, vertexColors: true, toneMapped: false }) : new MeshStandardMaterial({
+          part.shape === "tile" || part.shape === "pinkTile" ? new MeshPhysicalMaterial({ color: part.color, roughness: .2, transmission: .35, thickness: .12, ior: 1.4, clearcoat: .35 }) : new MeshStandardMaterial({
             color: part.color,
             roughness: 0.94,
-            flatShading: true,
+            flatShading: false,
           }),
         );
         mesh.castShadow = true;

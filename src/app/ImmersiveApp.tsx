@@ -1,4 +1,4 @@
-import { ForestBrandMark } from "@/components/layout/ForestHomeIcons";
+import { BrandLogo } from "@/components/BrandLogo";
 import { projectMembers } from "@/utils/projectMembers";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Toaster, toast } from "sonner";
@@ -357,7 +357,7 @@ export default function ImmersiveApp() {
       </Suspense>
       {!personal && <header className="workspace-brand-header">
         <a className="world-brand workspace-brand-link" href={import.meta.env.BASE_URL} aria-label="GridTogether，返回落地页" title="返回落地页">
-          <ForestBrandMark /><strong translate="no">GridTogether</strong>
+          <BrandLogo />
         </a>
       </header>}
       {!personal && project && chat?.project === project.id && (

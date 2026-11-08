@@ -194,9 +194,7 @@ export function FloatingWorkspace({
       >
         <header className="floating-heading">
           <h1>
-            <small className="space-caption">
-              {personal ? "个人空间" : "团队项目"}
-            </small>
+
             {entries.find((e) => e.id === active)?.label}
           </h1>
           <div>

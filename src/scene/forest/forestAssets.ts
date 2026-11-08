@@ -1,3 +1,4 @@
+import { MAP_HEIGHT, MAP_UNIT, mapSurfaceHeight } from "./forestMapLayout";
 import { Box3, Color, Euler, Matrix4, Quaternion, Vector3 } from "three";
 import { impactStyle } from "./forestPresentation";
 import { hash, random, type ForestMemory, type TreeKind } from "./forestState";
@@ -246,6 +247,7 @@ function fern(
 }
 /** Local coordinates keep even very distant plots precise after the render-origin shift. */
 export function buildPlotParts(r: ForestMemory, detail = true): Part[] {
+  if (r.mapVersion) return buildMapPlotParts(r, detail);
   const { w, d } = r.plot,
     influence = impactStyle(r),
     h = influence.height,
@@ -576,6 +578,7 @@ export const HOME_TERRACE_HEIGHT = .56;
 
 /** Personal homepage finish. The original geometry recipes also power standalone previews. */
 export function buildHomePlotParts(record: ForestMemory, detail = true): Part[] {
+  if (record.mapVersion) return buildMapPlotParts(record, detail);
   const parts = buildPlotParts(record, detail);
   const [base, rim] = parts;
   const pink = hash(record.id) % 9 === 0;
@@ -655,4 +658,41 @@ export function plotModelBounds(r: ForestMemory) {
     boundsCache.set(r, box);
   }
   return box;
+}
+
+/** Twelve reserved cells per task keep positions stable when impact changes. */
+export function buildMapPlotParts(r: ForestMemory, detail = true): Part[] {
+  const b = new Builder(r.id);
+  const active = 2 + (r.impact ?? 3) * 2;
+  const surface = mapSurfaceHeight(r);
+  const rng = random(r.seed);
+  const treeX = (rng()-.5)*.28, treeZ=(rng()-.5)*.42;
+  const order = [4,7,3,6,5,8,1,10,0,9,2,11];
+  for (let z=0; z<4; z++) for(let x=0; x<3; x++) {
+    // Trim only exposed corners: shared project borders remain connected.
+    const corner = (x===0 || x===2) && (z===0 || z===3);
+    const exposed = r.mapEdges?.[x===2 ? 0 : 2] && r.mapEdges?.[z===3 ? 1 : 3];
+    if (corner && exposed && (r.seed+x+z)%3===0) continue;
+    const px=(x-1)*MAP_UNIT, pz=(z-1.5)*MAP_UNIT;
+    const central = x===1 && (z===1 || z===2);
+    const height = surface + (central ? 0 : ((r.seed+x+z)%3-1)*.025);
+    b.intro = { unit: `cell-${x}-${z}`, pivot: [px,0,pz], ground: true };
+    b.add("tile", [px,height/2,pz],
+      [MAP_UNIT-.008,height,MAP_UNIT-.008], order.indexOf(z*3+x)<active ? "#91D2C6" : "#B8DED5");
+  }
+  const treeHeight = .68 + (r.impact ?? 3)*.12;
+  const trees = treeParts(r.id, r.recipe.tree, [0, surface, 0], treeHeight, r.seed, r.plot.rotation, detail);
+  const color = ["#279E82", "#79AC48", "#C79F3F"][r.seed%3];
+  // Limit canopy width so proximity growth never carries it into its neighbor's parcel.
+  const bounds = boundsForParts(trees);
+  const horizontal = Math.min(1, .62/Math.max(Math.abs(bounds.min.x),Math.abs(bounds.max.x)), .83/Math.max(Math.abs(bounds.min.z),Math.abs(bounds.max.z)));
+  for (const part of trees) {
+    part.p[0]=part.p[0]*horizontal+treeX; part.p[2]=part.p[2]*horizontal+treeZ;
+    part.s[0]*=horizontal; part.s[2]*=horizontal;
+    part.color = ["crown","cone","leaf"].includes(part.shape) ? color : "#C9BCA9";
+    part.plantRoot = [treeX,surface,treeZ];
+    part.intro = { unit: `${r.id}/tree`, pivot: [treeX,surface,treeZ], ground: false };
+  }
+  b.parts.push(...trees.filter(part => !(r.recipe.tree === "snag" && part.shape === "crown")));
+  return b.parts;
 }
