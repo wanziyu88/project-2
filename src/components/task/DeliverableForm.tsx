@@ -93,7 +93,9 @@ export function DeliverableForm({
           <FileText size={18} />
           <div>
             <strong>{d.name}</strong>
-            {d.type === "text" && <p>{d.content}</p>}
+            {d.type === "text" &&
+              !d.content.endsWith("已完成。示例成果：团队已讨论并确认本阶段方向，下一阶段按项目计划推进。") &&
+              <p>{d.content}</p>}
           </div>
           {d.type === "link" && (
             <a

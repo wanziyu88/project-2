@@ -1044,12 +1044,62 @@
   font-display: swap;
 }
 .forest-embedded .forest-heading .world-brand { color: #315d52; }
-.forest-archive-access { position: fixed; left: 24px; bottom: max(24px, env(safe-area-inset-bottom)); min-height: 44px; font-size: 14px; }
+.forest-memory-wheel {
+  position: absolute;
+  z-index: 12;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: clamp(200px, 15vw, 290px);
+  height: 48dvh;
+  overflow: hidden;
+}
+.forest-memory-wheel-track {
+  width: 250%;
+  height: 250%;
+  transform: scale(.4);
+  transform-origin: top left;
+}
+@media (hover: hover) and (pointer: fine) {
+  .forest-memory-wheel {
+    top: 0;
+    height: 100%;
+    transform: none;
+    pointer-events: none;
+  }
+  .forest-memory-wheel-track {
+    position: absolute;
+    top: 26%;
+    height: 120%;
+    transform: translateX(-40%) scale(.4);
+    transition: transform 200ms ease;
+  }
+  .forest-memory-wheel:is([data-revealed="true"], :focus-within) .forest-memory-wheel-track {
+    transform: scale(.4);
+    pointer-events: auto;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .forest-memory-wheel-track { transition: none; }
+}
+.forest-memory-wheel .option-wheel { cursor: default; }
+.forest-memory-wheel .option-wheel:focus-visible { outline: 2px solid #00796f; outline-offset: -3px; }
+.forest-memory-wheel .option-wheel__item {
+  max-width: calc(100% - var(--ow-inset) - 10px);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: min(var(--ow-font-size), 3vw);
+}
 .forest-embedded .forest-panel { font-size: 14px; }
 .forest-embedded .forest-panel :is(small,.forest-outcome,.forest-task-meta p) { font-size: 12px; line-height: 1.65; }
 .forest-embedded .forest-task-card h2 { font-size: 22px; line-height: 1.4; }
 .forest-record-row { content-visibility: auto; contain-intrinsic-size: auto 76px; }
-@media (max-width:650px) { .forest-archive-access { left: 14px; bottom: max(16px, env(safe-area-inset-bottom)); } }
+@media (max-width:650px) {
+  .forest-memory-wheel { width: clamp(142px, 36vw, 200px); }
+  .forest-memory-wheel .option-wheel__item {
+    font-size: clamp(16px, 5vw, 24px);
+  }
+}
 
 .forest-fixed-title { z-index: auto; }
 .forest-hint-text {

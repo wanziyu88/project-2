@@ -3,7 +3,7 @@ import { useUnsavedChanges } from "@/utils/useUnsavedChanges";
 import { projectMembers } from "@/utils/projectMembers";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Trash, PaperPlaneTilt } from "@phosphor-icons/react";
+import { Trash } from "@phosphor-icons/react";
 import {
   Dialog,
   DialogContent,
@@ -50,7 +50,6 @@ function TaskEditor({
   const [description, setDescription] = useState(task?.description || "");
   const [assignee, setAssignee] = useState(task?.assigneeId || "lin");
   const [weight, setWeight] = useState(task?.weight || 2);
-  const [priority, setPriority] = useState(task?.priority || "medium");
   const [deadline, setDeadline] = useState(
     task?.deadline || dateKey(new Date()),
   );
@@ -61,17 +60,14 @@ function TaskEditor({
     task?.scheduleEnd || initialDate,
   );
   const [busy, setBusy] = useState(false);
-  const [comment, setComment] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [hasEdits, setHasEdits] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   useUnsavedChanges(hasEdits);
 
-  const members = projectMembers(
-    data.projects.find((p) => p.id === projectId),
-    data.members,
-  );
+  const project = data.projects.find((p) => p.id === projectId);
+  const members = projectMembers(project, data.members);
   const validAssignee = members.some((m) => m.id === assignee)
     ? assignee
     : members[0]?.id || "";
@@ -99,7 +95,7 @@ function TaskEditor({
         description,
         assigneeId: validAssignee,
         weight,
-        priority,
+        priority: current?.priority ?? "medium",
         deadline,
         scheduleStart: scheduleStart || undefined,
         scheduleEnd: scheduleStart ? scheduleEnd || scheduleStart : undefined,
@@ -122,7 +118,7 @@ function TaskEditor({
         else close();
       }}
     >
-      <DialogContent className="task-dialog">
+      <DialogContent className="task-dialog" {...(task ? { "aria-describedby": undefined } : {})}>
         <Dialog open={confirmDiscard} onOpenChange={setConfirmDiscard}>
           <DialogContent showCloseButton={false}>
             <DialogHeader>
@@ -147,13 +143,9 @@ function TaskEditor({
         </Dialog>
         <DialogHeader>
           <DialogTitle>
-            {task ? "每一步，都算数" : "添加一个小目标"}
+            {task ? `所属项目：${project?.name ?? "未知项目"}` : "添加一个小目标"}
           </DialogTitle>
-          <DialogDescription>
-            {task
-              ? "记录进展，分享成果，让团队看见你的贡献。"
-              : "把大大的想法，拆成可以一起完成的小小行动。"}
-          </DialogDescription>
+          {!task && <DialogDescription>把大大的想法，拆成可以一起完成的小小行动。</DialogDescription>}
         </DialogHeader>
         <div
           className="form-body"
@@ -193,11 +185,11 @@ function TaskEditor({
                 </span>
               )}
             </label>
-          ) : (
+          ) : !task ? (
             <p className="form-help">
-              所属项目：{data.projects.find((p) => p.id === projectId)?.name}
+              所属项目：{project?.name}
             </p>
-          )}
+          ) : null}
           <div className="form-row">
             <label>
               日程开始
@@ -306,19 +298,6 @@ function TaskEditor({
                 <option value={3}>Large · 权重 3</option>
               </select>
             </label>
-            <label>
-              优先级
-              <select
-                value={priority}
-                onChange={(e) =>
-                  setPriority(e.target.value as Task["priority"])
-                }
-              >
-                <option value="low">低优先级</option>
-                <option value="medium">中优先级</option>
-                <option value="high">高优先级</option>
-              </select>
-            </label>
           </div>
           <div className="form-actions">
             {task && current?.status !== "done" && (
@@ -348,39 +327,6 @@ function TaskEditor({
           {task && (
             <>
               <DeliverableForm task={current!} close={close} onBusy={setBusy} />
-              <div className="comments">
-                <h3>
-                  一起讨论 <span>{current?.comments.length}</span>
-                </h3>
-                {current?.comments.map((c) => (
-                  <p key={c.id}>
-                    <strong>{c.author}</strong>
-                    {c.text}
-                  </p>
-                ))}
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    if (!comment.trim()) return;
-                    try {
-                      workspaceService.addComment(task.id, comment.trim());
-                      setComment("");
-                    } catch (e) {
-                      toast.error((e as Error).message);
-                    }
-                  }}
-                >
-                  <input
-                    aria-label="添加评论"
-                    value={comment}
-                    onChange={(e) => setComment(e.target.value)}
-                    placeholder="留下一点想法…"
-                  />
-                  <button aria-label="发送评论">
-                    <PaperPlaneTilt size={19} />
-                  </button>
-                </form>
-              </div>
               <div className="delete-row">
                 {confirmDelete ? (
                   <>

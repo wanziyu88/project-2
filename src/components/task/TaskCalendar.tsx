@@ -141,7 +141,6 @@ export function TaskCalendar({
     </button>
   );
   const daily = active.filter((t) => onDay(t, selected));
-  const unscheduled = active.filter((t) => !t.scheduleStart);
   return (
     <div className={`task-calendar glass-calendar`}>
       <div className="calendar-toolbar calendar-primary-toolbar">
@@ -278,16 +277,9 @@ export function TaskCalendar({
         </div>
       )}
       <div className="calendar-agenda" aria-live="polite">
-        <h3>
-          {selected} <span>日程 · {daily.length}</span>
-        </h3>
+        <h3>{selected}</h3>
         {daily.map(row)}
         {!daily.length && <p className="muted">当天暂无安排</p>}
-        <details className="calendar-unscheduled">
-          <summary>未排期待办 · {unscheduled.length}</summary>
-          {unscheduled.map(row)}
-          {!unscheduled.length && <p className="muted">所有待办均已排期</p>}
-        </details>
       </div>
       {personal && (
         <button

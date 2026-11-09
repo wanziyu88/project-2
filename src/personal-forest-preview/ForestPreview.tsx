@@ -61,6 +61,7 @@ import {
   type Impact,
 } from "../scene/forest/forestPresentation";
 import { useSceneMotion } from "../scene/useSceneMotion";
+import { ForestMemoryWheel } from "./ForestMemoryWheel";
 import "./forest-preview.css";
 
 class ForestBoundary extends Component<
@@ -506,13 +507,20 @@ export default function ForestPreview({
           <p>每一份完成，都在这里生长。</p>
         </header>
       )}
-      {
+      {embedded ? (
+        records.length > 0 && (
+          <ForestMemoryWheel
+            key={records.map(({ id }) => id).join(",")}
+            records={records}
+            hidden={interactionBlocked || !!selected}
+            onOpen={locate}
+          />
+        )
+      ) : (
         <div className="forest-top-actions">
-          {!embedded && (
-            <span className="forest-preview-label">独立场景预览</span>
-          )}
+          <span className="forest-preview-label">独立场景预览</span>
           <button
-            className={`forest-record-button ${embedded ? "forest-archive-access" : ""} ${listOpen ? "active" : ""}`}
+            className={`forest-record-button ${listOpen ? "active" : ""}`}
             aria-expanded={listOpen}
             aria-controls="forest-record-list"
             onClick={() => {
@@ -526,7 +534,7 @@ export default function ForestPreview({
             <b>{records.length}</b>
           </button>
         </div>
-      }
+      )}
       {!records.length && (
         <div className="forest-empty">
           <Tree size={32} weight="light" />
