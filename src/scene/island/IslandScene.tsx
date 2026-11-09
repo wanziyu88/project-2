@@ -102,7 +102,7 @@ function Plant({ at, size = 1 }: { at: Vec3; size?: number }) {
           castShadow
         >
           <octahedronGeometry args={[0.14, 0]} />
-          <meshStandardMaterial color={i % 2 ? "#a9cda8" : "#78ae96"} />
+          <meshStandardMaterial color={i % 2 ? "#a5ba74" : "#668f53"} />
         </mesh>
       ))}
     </group>
@@ -241,7 +241,7 @@ function House({ node }: { node: IslandNode }) {
               [-0.86, 0.015, 0.68],
               [-0.86, 0.015, -0.62],
             ]}
-            color="#b6b8a1"
+            color="#b8a484"
             lineWidth={1.5}
           />
           {[-0.86, 0.86].flatMap((x) =>
@@ -264,7 +264,7 @@ function House({ node }: { node: IslandNode }) {
                 key={`${x}-${z}`}
                 at={[x, 0.12, z]}
                 size={[0.17, 0.24, 0.17]}
-                color="#bcaa8e"
+                color="#ad875f"
               />
             )),
           )}
@@ -295,7 +295,7 @@ function House({ node }: { node: IslandNode }) {
               <Box
                 at={[side * 0.46, 1.56, 0]}
                 size={[1.12, 0.105, 1.56]}
-                color={side === 1 ? "#89b8a8" : "#a2cbb8"}
+                color={side === 1 ? "#679b87" : "#8db6a0"}
                 rotation={[0, 0, -side * 0.52]}
               />
               {[-0.63, -0.42, -0.21, 0, 0.21, 0.42, 0.63].map((z) => (
@@ -303,7 +303,7 @@ function House({ node }: { node: IslandNode }) {
                   key={z}
                   at={[side * 0.46, 1.622, z]}
                   size={[1.13, 0.025, 0.026]}
-                  color="#75a894"
+                  color="#507d68"
                   rotation={[0, 0, -side * 0.52]}
                 />
               ))}
@@ -314,7 +314,7 @@ function House({ node }: { node: IslandNode }) {
               />
             </group>
           ))}
-          <Box at={[0, 1.86, 0]} size={[0.09, 0.08, 1.64]} color="#5f9c88" />
+          <Box at={[0, 1.86, 0]} size={[0.09, 0.08, 1.64]} color="#456f5d" />
           {[-0.556, 0.556].map((z) => (
             <mesh key={z} position={[0, 1.31, z]}>
               <shapeGeometry args={[gable]} />
@@ -446,7 +446,7 @@ function Palm({
           a={point}
           b={trunk[i + 1]}
           radius={0.12 - i * 0.013}
-          color={i % 2 ? "#c1a178" : "#ceb18b"}
+          color={i % 2 ? "#ad7f53" : "#c79b65"}
         />
       ))}
       {leaves && (
@@ -472,7 +472,7 @@ function Palm({
           ))}
           <mesh position={[0, 0.08, 0]} castShadow>
             <sphereGeometry args={[0.18, 7, 5]} />
-            <meshStandardMaterial color="#8eb592" />
+            <meshStandardMaterial color="#7e9b55" />
           </mesh>
           {lush &&
             [-0.1, 0.07, 0.15].map((x, i) => (
@@ -502,7 +502,7 @@ function Palms({ node }: { node: IslandNode }) {
               rotation={[-Math.PI / 2, 0, 0]}
             >
               <ringGeometry args={[0.14, 0.18, 12]} />
-              <meshStandardMaterial color="#adbd9f" side={DoubleSide} />
+              <meshStandardMaterial color="#91ab67" side={DoubleSide} />
             </mesh>
           ))
         : sites

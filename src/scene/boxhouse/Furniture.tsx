@@ -86,7 +86,7 @@ export function BaseFurniture({
             />
           )),
         )}
-        <Block at={[0, 0.57, 0]} size={[1.35, 0.08, 0.66]} color={p.mint} />
+        <Block at={[0, 0.57, 0]} size={[1.35, 0.08, 0.66]} color={p.lightWood} />
         {stage >= 0.6 && (
           <Block
             at={[0, 0.69, 0]}
@@ -115,19 +115,23 @@ export function BaseFurniture({
         {[-0.54, 0.54].map((x) => (
           <Block
             key={x}
-            at={[x, 0.53, 0]}
-            size={[0.08, 0.59, 1.02]}
+            at={[x, stage >= 0.6 ? 0.5 : 0.53, 0]}
+            size={[0.08, stage >= 0.6 ? 0.53 : 0.59, 1.02]}
             color={p.mint}
           />
         ))}
-        <Block at={[0, 0.53, -0.47]} size={[1.08, 0.59, 0.08]} color={p.teal} />
+        <Block
+          at={[0, stage >= 0.6 ? 0.5 : 0.53, -0.466]}
+          size={[1, stage >= 0.6 ? 0.53 : 0.59, 0.08]}
+          color={p.teal}
+        />
         {stage >= 0.6 && (
           <>
             {[0.48, 0.8].map((y) => (
               <Block
                 key={y}
                 at={[0, y, 0]}
-                size={[1.16, 0.07, 1.02]}
+                size={y === 0.8 ? [1.16, 0.07, 1.02] : [1, 0.07, 0.928]}
                 color={p.mint}
               />
             ))}

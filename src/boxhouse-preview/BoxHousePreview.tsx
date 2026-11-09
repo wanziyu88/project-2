@@ -1,3 +1,4 @@
+import { BoxHouseLighting } from "@/scene/boxhouse/BoxHouseLighting";
 import { BrandLogo } from "@/components/BrandLogo";
 import { RESET_STICKERS } from "../scene/boxhouse/stickerPlacement";
 import {
@@ -242,24 +243,7 @@ export default function BoxHousePreview() {
                   </div>
                 }
               >
-                <ambientLight intensity={1.15} />
-                <hemisphereLight args={["#f9fff9", "#c2b8a8", 0.5]} />
-                <directionalLight
-                  position={[-3, 9, 7]}
-                  intensity={2.6}
-                  castShadow
-                  shadow-mapSize={[1024, 1024]}
-                  shadow-camera-left={-7}
-                  shadow-camera-right={7}
-                  shadow-camera-top={7}
-                  shadow-camera-bottom={-7}
-                  shadow-normalBias={0.035}
-                />
-                <directionalLight
-                  position={[5, 4, -4]}
-                  intensity={1}
-                  color="#d2f1e8"
-                />
+                <BoxHouseLighting />
                 <BoxHouseScene
                   progress={progress}
                   open={open}

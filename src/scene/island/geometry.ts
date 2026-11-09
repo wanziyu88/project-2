@@ -10,6 +10,7 @@ import {
   SAND_ROUND_HEIGHT,
 } from "./habitat";
 import { BufferGeometry, Color, Float32BufferAttribute, Vector3 } from "three";
+import { PALETTE } from "./islandConfig";
 
 type Point = [number, number, number];
 function triangle(
@@ -45,13 +46,11 @@ export function islandGeometry(sand: boolean) {
     const positionZ = (edge[2] * ring) / rings;
     return [positionX, terrainHeight(positionX, positionZ), positionZ];
   };
-  const shade = (a: Point) => {
-    const wet = smoothstep(-0.22, 0.15, a[1]);
-    return new Color(sand ? "#ddcfb2" : "#d6d9cb").lerp(
-      new Color(sand ? "#f5ead1" : "#e4e4d8"),
-      wet,
-    );
-  };
+  const seabed = new Color(sand ? PALETTE.sand : "#d6d9cb");
+  const shore = new Color(sand ? PALETTE.sandLight : "#e4e4d8");
+  const tint = new Color();
+  const shade = (a: Point) =>
+    tint.copy(seabed).lerp(shore, smoothstep(-0.22, 0.15, a[1]));
   for (let ring = 0; ring < rings; ring++)
     for (let segment = 0; segment < segments; segment++) {
       const inner = point(ring, segment);
@@ -63,7 +62,7 @@ export function islandGeometry(sand: boolean) {
         triangle(vertices, colors, inner, nextInner, nextOuter, shade(inner));
     }
   const surfaceVertexCount = vertices.length / 3;
-  const side = new Color(sand ? "#d2c5a7" : "#c3cbbb");
+  const side = new Color(sand ? PALETTE.sandSide : "#c3cbbb");
   for (let segment = 0; segment < segments; segment++) {
     const angle = (segment / segments) * Math.PI * 2;
     const nextAngle = ((segment + 1) / segments) * Math.PI * 2;
@@ -162,7 +161,7 @@ export function palmLeafGeometry() {
       ];
     };
     for (const side of [-1, 1]) {
-      const shade = new Color(side < 0 ? "#9fd2b5" : "#73af99");
+      const shade = new Color(side < 0 ? "#9fbe77" : "#5c8e50");
       triangle(
         vertices,
         colors,

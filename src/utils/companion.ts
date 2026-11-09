@@ -1,12 +1,12 @@
-import { presets } from "./companionConfig";
+import { presets, palette, companionColor, teamLooks } from "./companionConfig";
 import type { Companion, Member, Workspace } from "@/types";
 export function companionOf(data: Workspace, member: Member): Companion {
-  return (
+  const pet = (
     data.companions?.[member.id] ?? {
       name: member.id === "lin" ? "小薄荷" : `${member.name}的精灵`,
       color: presets[member.id]?.[1] ?? member.color,
       shape: presets[member.id]?.[0] ?? "round",
-      accessory: "hat",
+      accessory: "none",
       petted: false,
       completedTaskIds: data.tasks
         .filter(
@@ -18,8 +18,10 @@ export function companionOf(data: Workspace, member: Member): Companion {
         .map((t) => t.id),
     }
   );
+  const teamLook = member.id !== "lin" && !pet.forestAppearanceSet ? teamLooks[member.id] : undefined;
+  return { ...pet, color: companionColor(pet.color), ...teamLook, accessory: "none" };
 }
 
 export function forestCompanion(pet: Companion): Companion {
-  return pet.forestAppearanceSet ? pet : { ...pet, shape: "jelly", color: "#ed62b5", accessory: "none" };
+  return pet.forestAppearanceSet ? { ...pet, color: companionColor(pet.color), accessory: "none" } : { ...pet, shape: "jelly", color: palette[0][1], accessory: "none" };
 }

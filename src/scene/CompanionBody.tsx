@@ -1,28 +1,22 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, type Ref } from "react";
 import {
-  Color,
-  BackSide, Float32BufferAttribute,
+  BackSide,
   SphereGeometry,
-  DataTexture,
-  RedFormat,
-  NearestFilter,
+  type Group,
 } from "three";
 import type { Companion } from "@/types";
 export function CompanionBody({
   pet,
-  engineer = false,
   jelly = false,
+  eyeRig,
 }: {
   pet: Companion;
-  engineer?: boolean;
   jelly?: boolean;
+  eyeRig?: Ref<Group>;
 }) {
   const geometry = useMemo(() => {
     const g = new SphereGeometry(0.24, 40, 24);
     const positions = g.attributes.position;
-    const colors: number[] = [];
-    const tint = new Color(pet.color);
-    const cool = new Color("#a9ddd1");
     for (let i = 0; i < positions.count; i++) {
       const x = positions.getX(i),
         y = positions.getY(i),
@@ -40,8 +34,8 @@ export function CompanionBody({
         xShift = 0;
       switch (pet.shape) {
         case "jelly":
-          sx = 1.2 - .1 * y / .24;
-          sy = .76 + .07 * Math.sin(angle * 3 + .4);
+          sx = 1.12 - .1 * y / .24;
+          sy = .94 + .05 * Math.sin(angle * 3 + .4);
           xShift = .028 * y / .24;
           break;
         case "pebble":
@@ -57,13 +51,9 @@ export function CompanionBody({
           depth = 0.74;
           break;
         case "capsule":
-          sx = sy = depth = 0.7;
-          xShift = 0.156 * Math.tanh((14 * x) / 0.24);
-          break;
-        case "triangle":
-          sx = polygon(3) * 1.15;
-          sy = polygon(3) * 1.1;
-          depth = 0.72;
+          sx = .8;
+          sy = depth = .92;
+          xShift = 0.11 * Math.tanh((14 * x) / 0.24);
           break;
         case "hexagon":
           sx = polygon(6) * 1.05;
@@ -80,109 +70,53 @@ export function CompanionBody({
           depth = 0.76;
           break;
       }
-      positions.setXYZ(i, x * sx + xShift, y * sy, z * depth * (jelly ? .38 : 1));
-      const shade = tint.clone().lerp(cool, .62 * Math.pow(Math.max(0, -y / .24), 1.4));
-      colors.push(shade.r, shade.g, shade.b);
+      positions.setXYZ(i, x * sx + xShift, y * sy, z * depth);
     }
-    g.setAttribute("color", new Float32BufferAttribute(colors, 3));
     g.computeVertexNormals();
     g.computeBoundingBox();
     return g;
-  }, [pet.shape, pet.color, jelly]);
+  }, [pet.shape]);
   const [bottom, top] = [
     geometry.boundingBox!.min.y,
     geometry.boundingBox!.max.y,
   ];
-  const gradient = useMemo(() => {
-    const texture = new DataTexture(
-      new Uint8Array([209, 235, 255]),
-      3,
-      1,
-      RedFormat,
-    );
-    texture.minFilter = texture.magFilter = NearestFilter;
-    texture.needsUpdate = true;
-    return texture;
-  }, []);
   useEffect(() => () => geometry.dispose(), [geometry]);
-  useEffect(() => () => gradient.dispose(), [gradient]);
-  const lightEyes = new Color(pet.color).getHSL({ h: 0, s: 0, l: 0 }).l > 0.72;
   return (
     <group position={[0, -bottom - 0.24, 0]}>
       {jelly && <mesh geometry={geometry} scale={[1.045, 1.06, 1.025]}>
-        <meshBasicMaterial color="#ffffff" side={BackSide} />
+        <shaderMaterial side={BackSide} transparent depthWrite={false}
+          vertexShader={`varying vec3 vNormal; varying vec3 vView;
+            void main() { vec4 p = modelViewMatrix * vec4(position, 1.0);
+              vNormal = normalize(normalMatrix * normal); vView = -p.xyz;
+              gl_Position = projectionMatrix * p; }`}
+          fragmentShader={`varying vec3 vNormal; varying vec3 vView;
+            void main() { float facing = abs(dot(normalize(vNormal), normalize(vView)));
+              if (facing > 0.32) discard;
+              gl_FragColor = vec4(1.0, 1.0, 1.0, 0.85 * (1.0 - smoothstep(0.12, 0.32, facing))); }`}
+        />
       </mesh>}
       <mesh geometry={geometry} castShadow={!jelly}>
-        {jelly ? <meshBasicMaterial vertexColors transparent opacity={.88} /> :
-          <meshToonMaterial color={pet.color} gradientMap={gradient} />}
+        <meshPhysicalMaterial color={pet.color} emissive={pet.color} emissiveIntensity={.12}
+          metalness={0} roughness={.9} transmission={.3} thickness={.18}
+          ior={1.22} specularIntensity={0} clearcoat={0}
+          attenuationColor={pet.color} attenuationDistance={1.8} />
       </mesh>
+      <group ref={eyeRig}>
       {[-0.085, 0.085].map((x) => (
         <mesh
           key={x}
           position={[
             x * 0.86 + (jelly ? .045 : 0),
             Math.min(0.045, top * 0.24),
-            jelly ? .083 : pet.shape === "round" || !pet.shape ? 0.185 : 0.167,
+            geometry.boundingBox!.max.z + .008,
           ]}
           scale={[0.78, 1.1, 0.4]}
         >
           <sphereGeometry args={[0.047, 16, 12]} />
-          <meshBasicMaterial color="white" />
-          {lightEyes && (
-            <mesh position={[0, 0, -0.012]} scale={1.1}>
-              <sphereGeometry args={[0.047, 16, 12]} />
-              <meshBasicMaterial color="#81958c" />
-            </mesh>
-          )}
+          <meshBasicMaterial color="#ffffff" toneMapped={false} />
         </mesh>
       ))}
-      {engineer && (
-        <group position={[0, 0.19, 0]}>
-          <mesh castShadow>
-            <sphereGeometry
-              args={[0.25, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2]}
-            />
-            <meshStandardMaterial color="#edc789" roughness={0.7} />
-          </mesh>
-          <mesh position={[0, 0, 0.035]} scale={[1, 1, 1.12]} castShadow>
-            <cylinderGeometry args={[0.29, 0.29, 0.04, 28]} />
-            <meshStandardMaterial color="#e1b875" roughness={0.7} />
-          </mesh>
-          <mesh position={[0, 0.13, 0]} rotation={[Math.PI / 2, 0, 0]}>
-            <torusGeometry args={[0.245, 0.014, 6, 24, Math.PI]} />
-            <meshStandardMaterial color="#fae5b3" />
-          </mesh>
-        </group>
-      )}
-      {!engineer && pet.accessory === "hat" && (
-        <mesh position={[0, top + 0.09, 0]} rotation={[0, 0, 0.2]} castShadow>
-          <coneGeometry args={[0.18, 0.34, 16]} />
-          <meshStandardMaterial color={pet.color} />
-        </mesh>
-      )}
-      {!engineer &&
-        pet.accessory === "ears" &&
-        [-0.14, 0.14].map((x) => (
-          <mesh
-            key={x}
-            position={[x, top - 0.01, 0]}
-            rotation={[0, 0, -x]}
-            castShadow
-          >
-            <coneGeometry args={[0.1, 0.22, 3]} />
-            <meshStandardMaterial color={pet.color} />
-          </mesh>
-        ))}
-      {!engineer && pet.accessory === "halo" && (
-        <mesh position={[0, top + 0.14, 0]} rotation={[Math.PI / 2, 0, 0]}>
-          <torusGeometry args={[0.19, 0.025, 8, 32]} />
-          <meshStandardMaterial
-            color="#f4d28e"
-            emissive="#b99840"
-            emissiveIntensity={0.3}
-          />
-        </mesh>
-      )}
+      </group>
     </group>
   );
 }

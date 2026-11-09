@@ -165,6 +165,13 @@ export default function ImmersiveApp() {
     ui.setProject(id);
     setActive(null);
   }
+  function openPersonalForest() {
+    if (active === "pet" && petDirty && !window.confirm("放弃未保存的精灵外观？"))
+      return;
+    setChat(null);
+    ui.goPersonal();
+    setActive(null);
+  }
   function panel(id: PanelId) {
     if (id === "account") {
       const member = data.members.find(({ id }) => id === "lin");
@@ -174,10 +181,7 @@ export default function ImmersiveApp() {
           <p>本地演示账号</p>
           <button
             className="primary-button"
-            onClick={() => {
-              ui.goPersonal();
-              setActive(null);
-            }}
+            onClick={openPersonalForest}
           >
             返回个人森林
           </button>
@@ -190,10 +194,6 @@ export default function ImmersiveApp() {
           data={data}
           personal={personal}
           projectId={project?.id}
-          onPersonal={() => {
-            ui.goPersonal();
-            setActive(null);
-          }}
           onSelect={selectProject}
           onCreate={() => setCreateProject(true)}
         />
@@ -290,22 +290,6 @@ export default function ImmersiveApp() {
           data={data}
           active={active === "pet"}
           onDirty={setPetDirty}
-          onMessages={
-            project
-              ? () => {
-                  setActive(null);
-                  setChat({ project: project.id, target: "lin" });
-                }
-              : undefined
-          }
-          onPersonal={
-            personal
-              ? undefined
-              : () => {
-                  ui.goPersonal();
-                  setActive("pet");
-                }
-          }
         />
       );
     return null;
@@ -396,7 +380,7 @@ export default function ImmersiveApp() {
         }}
         blocked={!!ui.taskId || ui.creatingTask || createProject || !!chat}
         personal={personal}
-        projectName={personal ? "GridTogether" : project?.name || ""}
+        onPersonal={openPersonalForest}
       >
         {panel}
       </FloatingWorkspace>

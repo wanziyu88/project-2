@@ -13,7 +13,7 @@ import { workspaceService } from "@/services/workspaceService";
 import { useCompanionUI, type PetAction } from "@/store/useCompanionUI";
 
 const PetPreview = lazy(() => import("@/scene/PetPreview"));
-const tabs = ["精灵养成", "名字与形态", "更换装扮"];
+const tabs = ["精灵养成", "名字与形态"];
 let lastFeed = -Infinity;
 
 export function playPet(action: PetAction, own = true, memberId = "lin") {
@@ -34,21 +34,17 @@ export function playPet(action: PetAction, own = true, memberId = "lin") {
 export function CompanionPanel({
   data,
   active,
-  onPersonal,
   onDirty,
-  onMessages,
 }: {
   data: Workspace;
   active: boolean;
-  onPersonal?: () => void;
   onDirty?: (value: boolean) => void;
-  onMessages?: () => void;
 }) {
   const savedPet = companionOf(
     data,
     data.members.find((member) => member.id === "lin")!,
   );
-  const pet = onPersonal ? savedPet : forestCompanion(savedPet);
+  const pet = forestCompanion(savedPet);
   const [tab, setTab] = useState(0);
   const [draft, setDraft] = useState<Partial<Companion>>({});
   const [quantity, setQuantity] = useState(1);
@@ -71,27 +67,14 @@ export function CompanionPanel({
 
   function save() {
     try {
-      const { name, color, shape, accessory } = preview;
-      workspaceService.saveCompanion("lin", { name, color, shape, accessory });
+      const { name, color, shape } = preview;
+      workspaceService.saveCompanion("lin", { name, color, shape, accessory: "none" });
       setDraft({});
       toast.success("精灵外观已保存");
     } catch (error) {
       toast.error((error as Error).message);
     }
   }
-
-  if (onPersonal)
-    return (
-      <div className="pet-panel">
-        <strong>{pet.name}</strong>
-        <button className="primary-button" onClick={onPersonal}>
-          回个人森林管理精灵
-        </button>
-        <button className="ghost-button" onClick={onMessages}>
-          团队留言
-        </button>
-      </div>
-    );
 
   return (
     <div className="pet-panel">
@@ -120,7 +103,6 @@ export function CompanionPanel({
       )}
       <div className="pet-caption">
         <strong>{preview.name}</strong>
-        <span>林小满的陪伴精灵</span>
       </div>
       {tab === 0 && (
         <section className="pet-care">
@@ -209,7 +191,7 @@ export function CompanionPanel({
           </small>
         </section>
       )}
-      {tab !== 0 && (
+      {tab === 1 && (
         <form
           className="form-body pet-customize"
           onSubmit={(event) => {
@@ -217,92 +199,62 @@ export function CompanionPanel({
             save();
           }}
         >
-          {tab === 1 ? (
-            <>
-              <label>
-                精灵昵称
-                <input
-                  required
-                  maxLength={16}
-                  value={preview.name}
-                  onChange={(event) =>
-                    setDraft({ ...draft, name: event.target.value })
-                  }
-                />
-              </label>
-              <fieldset>
-                <legend>形态</legend>
-                <div className="pet-shapes">
-                  {shapes.map(([id, label]) => (
-                    <button
-                      key={id}
-                      type="button"
-                      aria-pressed={(preview.shape ?? "round") === id}
-                      onClick={() => setDraft({ ...draft, shape: id })}
-                    >
-                      <i
-                        aria-hidden="true"
-                        className={`pet-shape-icon shape-${id}`}
-                      />
-                      {label}
-                    </button>
-                  ))}
-                </div>
-              </fieldset>
-              <fieldset>
-                <legend>身体颜色</legend>
-                <div className="swatches">
-                  {palette.map(([label, color]) => (
-                    <button
-                      key={color}
-                      type="button"
-                      aria-label={label}
-                      aria-pressed={preview.color.toLowerCase() === color}
-                      title={label}
-                      style={{ background: color }}
-                      onClick={() => setDraft({ ...draft, color })}
-                    >
-                      {preview.color.toLowerCase() === color && "✓"}
-                    </button>
-                  ))}
-                </div>
-                {!palette.some(
-                  ([, color]) => color === preview.color.toLowerCase(),
-                ) && <small>当前自定义色</small>}
-              </fieldset>
-            </>
-          ) : (
-            <fieldset>
-              <legend>小小配件</legend>
-              <div className="accessory-options">
-                {(
-                  [
-                    ["none", "无配件"],
-                    ["hat", "魔法帽"],
-                    ["ears", "猫耳"],
-                    ["halo", "光环"],
-                  ] as const
-                ).map(([id, label]) => (
-                  <button
-                    key={id}
-                    type="button"
-                    aria-pressed={preview.accessory === id}
-                    className={preview.accessory === id ? "selected" : ""}
-                    disabled={id === "halo" && pet.completedTaskIds.length < 3}
-                    onClick={() => setDraft({ ...draft, accessory: id })}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-              <small>提交 3 项不同任务的成果后解锁光环。</small>
-            </fieldset>
-          )}
+          <label>
+            精灵昵称
+            <input
+              required
+              maxLength={16}
+              value={preview.name}
+              onChange={(event) =>
+                setDraft({ ...draft, name: event.target.value })
+              }
+            />
+          </label>
+          <fieldset>
+            <legend>形态</legend>
+            <div className="pet-shapes">
+              {shapes.map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={(preview.shape ?? "round") === id}
+                  onClick={() => setDraft({ ...draft, shape: id })}
+                >
+                  <i
+                    aria-hidden="true"
+                    className={`pet-shape-icon shape-${id}`}
+                  />
+                  {label}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>身体颜色</legend>
+            <div className="swatches">
+              {palette.map(([label, color]) => (
+                <button
+                  key={color}
+                  type="button"
+                  aria-label={label}
+                  aria-pressed={preview.color.toLowerCase() === color}
+                  title={label}
+                  style={{ background: color }}
+                  onClick={() => setDraft({ ...draft, color })}
+                >
+                  {preview.color.toLowerCase() === color && "✓"}
+                </button>
+              ))}
+            </div>
+            {!palette.some(
+              ([, color]) => color === preview.color.toLowerCase(),
+            ) && <small>当前自定义色</small>}
+          </fieldset>
           <button
             className="primary-button"
             disabled={!editing || !preview.name.trim()}
           >
-            {tab === 1 ? "保存外观" : "保存装扮"}
+            保存外观
           </button>
           {editing && (
             <button type="button" onClick={() => setDraft({})}>

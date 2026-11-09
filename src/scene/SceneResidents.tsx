@@ -11,7 +11,7 @@ import { useCompanionUI } from "@/store/useCompanionUI";
 import { CompanionBody } from "./CompanionBody";
 import { threadKey } from "@/utils/companionConfig";
 import { playPet } from "@/components/project/CompanionPanel";
-import { companionOf } from "@/utils/companion";
+import { companionOf, forestCompanion } from "@/utils/companion";
 import { CURRENT_USER_ID } from "@/utils/personalProgress";
 function Resident({
   member,
@@ -22,7 +22,6 @@ function Resident({
   onSelect,
   building,
   celebrating,
-  engineer = false,
   grounded = false,
   animate = true,
   unread = false,
@@ -36,7 +35,6 @@ function Resident({
   onSelect: () => void;
   building: boolean;
   celebrating: boolean;
-  engineer?: boolean;
   grounded?: boolean;
   animate?: boolean;
   unread?: boolean;
@@ -153,13 +151,7 @@ function Resident({
         }, 280);
       }}
     >
-      <CompanionBody pet={pet} engineer={engineer} />
-      {engineer && !building && (
-        <mesh position={[0.12, -0.05, 0.25]} rotation={[-0.4, 0, 0.1]}>
-          <boxGeometry args={[0.25, 0.018, 0.18]} />
-          <meshStandardMaterial color="#c3e5e3" />
-        </mesh>
-      )}
+      <CompanionBody pet={pet} />
       {building && (
         <mesh position={[0.22, -0.05, 0.15]}>
           <boxGeometry args={[0.18, 0.16, 0.16]} />
@@ -272,8 +264,7 @@ export function SceneResidents({
             <Resident
               key={m.id}
               member={m}
-              pet={companionOf(data, m)}
-              engineer={personal}
+              pet={m.id === CURRENT_USER_ID ? forestCompanion(companionOf(data, m)) : companionOf(data, m)}
               grounded={!!project}
               animate={animate}
               unread={unread}

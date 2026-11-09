@@ -1332,7 +1332,6 @@ body {
 .shape-pebble { border-radius: 55% 45% 48% 52%; transform: scaleY(.82); }
 .shape-square { border-radius: 24%; }
 .shape-capsule { width: 25px; height: 15px; border-radius: 999px; }
-.shape-triangle { clip-path: polygon(50% 0, 100% 93%, 0 93%); border-radius: 20%; }
 .shape-hexagon { clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); border-radius: 0; }
 .shape-cloud { border-radius: 45%; box-shadow: 4px 1px #80c9bc, -4px 1px #80c9bc; }
 .shape-drop { transform: rotate(-45deg) scale(.9); border-radius: 50% 0 50% 50%; }
@@ -1456,6 +1455,7 @@ body {
 .unified-workspace-nav .edge-trigger .forest-home-icon { width: 42px; height: 42px; transform: scale(.64); }
 .unified-workspace-nav .edge-trigger > svg { width: 24px; height: 24px; }
 .unified-workspace-nav .edge-trigger:hover { background: #e7f5f1; }
+.unified-workspace-nav .edge-trigger[aria-current="page"] { background: #e7f5f1; color: #00786c; }
 .unified-workspace-nav .edge-trigger.is-active { background: #bd247f; color: white; }
 .world-shell .unified-workspace-panel { top: calc(var(--forest-nav-top) + 72px); right: var(--forest-nav-right); left: auto; bottom: auto; transform: none; width: min(440px, calc(100vw - 48px)); max-height: calc(100dvh - var(--forest-nav-top) - 96px); border-radius: var(--ui-radius); background: #f4f8f5ed; backdrop-filter: grayscale(1) blur(18px); -webkit-backdrop-filter: grayscale(1) blur(18px); border: 1px solid #ffffffc0; color: #263b3a; }
 .world-shell .unified-workspace-panel.panel-tasks { top: calc(var(--forest-nav-top) + 72px); left: 7%; right: 7%; bottom: max(28px, env(safe-area-inset-bottom)); width: auto; height: auto; max-height: none; overflow: hidden; }
@@ -1530,3 +1530,7 @@ body {
   .world-shell .unified-workspace-panel, .world-shell .unified-workspace-panel.panel-tasks { top: max(134px, calc(env(safe-area-inset-top) + 122px)); }
 }
 .workspace-brand-link { pointer-events: auto; }
+@media (max-width: 360px) {
+  .world-shell .unified-workspace-nav { gap: 0; padding-inline: 3px; }
+  .world-shell { --forest-nav-right: max(4px, env(safe-area-inset-right)); }
+}

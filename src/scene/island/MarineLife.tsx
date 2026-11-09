@@ -88,8 +88,10 @@ function Fin({
       <meshStandardMaterial
         color={color}
         side={DoubleSide}
-        transparent
+        // Solid fins must render in the same water transmission pass as the body.
+        transparent={opacity < 1}
         opacity={opacity}
+        depthWrite={opacity === 1}
         roughness={0.46}
       />
     </mesh>
@@ -129,9 +131,13 @@ function Fish({ lane }: { lane: number }) {
   const color = ["#e69852", "#cf93b3", "#ecc85f"][lane],
     fin = ["#d88044", "#819caf", "#bc88bf"][lane];
   const height = lane === 2 ? 0.132 : 0.105;
+  const width = 0.062;
+  const length = 0.151;
+  const flank = (y: number, z: number) =>
+    width * Math.sqrt(Math.max(0, 1 - (y / height) ** 2 - (z / length) ** 2));
   return (
     <group name={["小丑鱼", "粉紫热带鱼", "黄色圆盘鱼"][lane]}>
-      <mesh scale={[0.062, height, 0.151]} castShadow>
+      <mesh scale={[width, height, length]} castShadow>
         <sphereGeometry args={[1, 32, 24]} />
         <meshStandardMaterial
           customProgramCacheKey={() => "fish-body-" + lane}
@@ -151,14 +157,19 @@ function Fish({ lane }: { lane: number }) {
               `#include <color_fragment>
           float z=vFish.z+.07*sin(vFish.y*4.0);
           ${lane === 0 ? `float d=min(abs(z-.60),min(abs(z+.03),abs(z+.72)));float band=1.0-smoothstep(.12,.15,d);float rim=1.0-smoothstep(.17,.20,d);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.035,.047,.043),rim);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.97,.95,.85),band);` : `diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.9,.80,.75),(1.0-smoothstep(-.9,.2,vFish.y))*.34);`}
-          float scales=pow(abs(sin(vFish.z*72.0+floor(vFish.y*16.0)*1.5)*sin(vFish.y*50.0)),14.0);
+          vec2 scaleGrid=vec2(vFish.z*10.0,vFish.y*9.0);
+          scaleGrid.x+=mod(floor(scaleGrid.y),2.0)*.5;
+          vec2 cell=fract(scaleGrid)-.5;
+          float arc=length(vec2(cell.x,cell.y+.18));
+          float scales=(1.0-smoothstep(.015,.085,abs(arc-.36)))*
+            smoothstep(-.88,-.66,vFish.z)*(1.0-smoothstep(.38,.60,vFish.z));
           diffuseColor.rgb*=1.0-scales*.08;
         `,
             );
           }}
         />
       </mesh>
-      <Eyes at={[0, 0.025, 0.098]} spread={0.05} size={0.014} />
+      <Eyes at={[0, 0.025, 0.098]} spread={flank(0.025, 0.098)} size={0.014} />
       <Oval
         at={[0, -0.025, 0.15]}
         scale={[0.021, 0.018, 0.021]}
@@ -177,15 +188,15 @@ function Fish({ lane }: { lane: number }) {
         <Curve
           key={s}
           points={[
-            [s * 0.05, 0.047, 0.077],
-            [s * 0.061, 0, 0.067],
-            [s * 0.049, -0.047, 0.06],
+            [s * flank(0.047, 0.077), 0.047, 0.077],
+            [s * flank(0, 0.067), 0, 0.067],
+            [s * flank(-0.047, 0.06), -0.047, 0.06],
           ]}
           r={0.0028}
           color={lane === 0 ? "#9a5634" : "#a77a88"}
         />
       ))}
-      <group name="tail" position={[0, 0, -0.132]}>
+      <group name="tail" position={[0, 0, -0.124]}>
         <Fin
           points={[
             [0, 0, 0],
@@ -209,7 +220,7 @@ function Fish({ lane }: { lane: number }) {
         <Curve
           points={[
             [0, -0.065, -0.104],
-            [0, 0, -0.11],
+            [0, 0, -0.104],
             [0, 0.065, -0.104],
           ]}
           r={0.0035}
@@ -246,7 +257,7 @@ function Fish({ lane }: { lane: number }) {
         />
       ))}
       {[-1, 1].map((s) => (
-        <group key={s} name="pectoral" position={[s * 0.049, -0.007, 0.058]}>
+        <group key={s} name="pectoral" position={[s * (flank(-0.007, 0.058) - 0.005), -0.007, 0.058]}>
           <Fin
             points={[
               [0, 0, 0],

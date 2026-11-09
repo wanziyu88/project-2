@@ -28,11 +28,32 @@ export function reconcileForestMap(records: ForestMemory[], saved?: ForestMapLay
   });
   return {version:3,slots};
 }
+// Compress empty bands only. Plot footprints and adjoining plots keep their original size.
+function compactAxis(slots: number[], plotSize: number) {
+  const positions = new Map<number, number>();
+  let previous: number | undefined;
+  let removed = 0;
+  for (const slot of [...new Set(slots)].sort((a, b) => a - b)) {
+    if (previous !== undefined) {
+      const emptyCells = (slot - previous - 1) * plotSize / MAP_UNIT;
+      removed += Math.floor(emptyCells / 2) * MAP_UNIT;
+    }
+    positions.set(slot, slot * plotSize - removed);
+    previous = slot;
+  }
+  return positions;
+}
+
 export function presentForestMap(records: ForestMemory[], layout: ForestMapLayout): ForestMemory[] {
+  const slots = Object.values(layout.slots);
+  const all = new Set(slots.map(p => key(...p)));
+  const xPositions = compactAxis(slots.map(([x]) => x), 1.5);
+  const zPositions = compactAxis(slots.map(([, z]) => z), 2);
   return records.map(r => {
     const [x,z] = layout.slots[r.id];
-    const all = new Set(Object.values(layout.slots).map(p => key(...p)));
     const mapEdges = neighbors.map(([dx,dz]) => !all.has(key(x+dx,z+dz)));
-    return { ...r, mapEdges, mapVersion: 1, plot: { ...r.plot, x: x*1.5-.75, z: z*2-1, w: 1.5, d: 2 } };
+    return { ...r, mapEdges, mapVersion: 1, plot: {
+      ...r.plot, x: xPositions.get(x)! - .75, z: zPositions.get(z)! - 1, w: 1.5, d: 2,
+    } };
   });
 }

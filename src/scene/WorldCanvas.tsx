@@ -1,3 +1,4 @@
+import { BoxHouseLighting } from "./boxhouse/BoxHouseLighting";
 import { Component, useEffect, useRef, useState, type ReactNode } from "react";
 import { Canvas, useThree } from "@react-three/fiber";
 import { OrbitControls, ContactShadows } from "@react-three/drei";
@@ -160,6 +161,8 @@ export default function WorldCanvas({
             <CabinLighting />
           ) : island ? (
             <IslandLighting />
+          ) : boxHouse ? (
+            <BoxHouseLighting />
           ) : (
             <>
               <ambientLight intensity={1.8} />

@@ -6,6 +6,7 @@ import {
   CalendarBlank,
   Users,
   FlowerLotus,
+  Tree,
   Sparkle,
   SlidersHorizontal,
   PushPin,
@@ -28,15 +29,15 @@ export function FloatingWorkspace({
   active,
   onActive,
   blocked,
-  projectName,
   personal = false,
+  onPersonal,
 }: {
   children: (id: PanelId) => ReactNode;
   active: PanelId | null;
   onActive: (id: PanelId | null) => void;
   blocked: boolean;
-  projectName: string;
   personal?: boolean;
+  onPersonal: () => void;
 }) {
   const entries = personal
     ? commonEntries
@@ -136,6 +137,18 @@ export function FloatingWorkspace({
         className="forest-home-nav unified-workspace-nav"
         aria-label="工作区工具"
       >
+        <div className="edge-zone edge-forest" onPointerEnter={cancel} onPointerLeave={leave}>
+          <button
+            className="edge-trigger"
+            aria-label="个人森林"
+            aria-current={personal ? "page" : undefined}
+            disabled={blocked}
+            onClick={onPersonal}
+            title="个人森林"
+          >
+            <Tree size={25} weight="duotone" aria-hidden="true" />
+          </button>
+        </div>
         {entries.map(({ id, label, Icon }) => (
           <div
             key={id}
@@ -170,8 +183,6 @@ export function FloatingWorkspace({
                   weight={active === id ? "duotone" : "regular"}
                 />
               )}
-              <span>{label}</span>
-              {id === "projects" && <small>{projectName}</small>}
             </button>
           </div>
         ))}

@@ -30,7 +30,7 @@ export function CaseBase({ stage }: { stage: number }) {
             color="#d4b994"
           />
           <ShellRing
-            y={1.11}
+            y={1.118}
             height={0.04}
             width={SIZE.width - 0.04}
             depth={SIZE.depth - 0.04}
@@ -112,14 +112,14 @@ export function CaseLid({ stage }: { stage: number }) {
             width={SIZE.width - 0.04}
             depth={SIZE.depth - 0.04}
             bottom={0.22}
-            thickness={0.1}
+            thickness={0.096}
             color={p.shell}
           />
           <WindowPanel
             width={SIZE.width - 0.3}
             depth={SIZE.depth - 0.3}
             bottom={0.1875}
-            thickness={0.035}
+            thickness={0.0325}
             color={p.lightWood}
           />
           <WindowGlass />
@@ -134,10 +134,10 @@ export function CaseLid({ stage }: { stage: number }) {
           <RepeatedBlocks
             color={p.cream}
             items={[
-              { at: [-1.4, 0.17, 0], size: [0.1, 0.12, 2.56] },
-              { at: [1.16, 0.17, 0], size: [0.1, 0.12, 2.56] },
-              { at: [-0.12, 0.17, -1.23], size: [2.66, 0.12, 0.1] },
-              { at: [-0.12, 0.17, 1.23], size: [2.66, 0.12, 0.1] },
+              { at: [-1.4, 0.15, 0], size: [0.1, 0.07, 2.56] },
+              { at: [1.16, 0.15, 0], size: [0.1, 0.07, 2.56] },
+              { at: [-0.12, 0.15, -1.23], size: [2.46, 0.07, 0.1] },
+              { at: [-0.12, 0.15, 1.23], size: [2.46, 0.07, 0.1] },
             ]}
           />
           {stage === 1 && (

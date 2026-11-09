@@ -1,3 +1,4 @@
+import { BoxHouseLighting } from "@/scene/boxhouse/BoxHouseLighting";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { Bounds, Edges } from "@react-three/drei";
@@ -72,7 +73,7 @@ export function LiveArtwork({template}:{template?:SceneTemplate}) {
   },[]);
   return <div ref={host} className="live-artwork" role="img" aria-label={template?"完整场景三维旋转预览":"青绿与粉色独立地块上的白色立体树木"}>
     {visible&&<Canvas shadows orthographic camera={{position:[8,8,8],zoom:45,near:.1,far:100}} dpr={[1,1.5]} frameloop={pageVisible&&!reduced&&template?"always":"demand"} gl={{alpha:true,antialias:true}}>
-      {template==="treehouse"?<CabinLighting/>:template==="pond"?<IslandLighting/>:<><ambientLight intensity={1.5}/><directionalLight position={[-4,8,5]} intensity={2} castShadow shadow-mapSize={[1024,1024]}/></>}
+      {template==="treehouse"?<CabinLighting/>:template==="pond"?<IslandLighting/>:<BoxHouseLighting/>}
       <Bounds fit clip margin={template ? (template === "pond" ? 1.08 : 1.28) : .72}>
         <Rotation active={!!template&&pageVisible&&!reduced}>
           {!template?<HeroModel/>:template==="treehouse"?<CabinScene progress={FULL_CABIN} motionEnabled={false}/>:template==="dollhouse"?<BoxHouseScene progress={boxModules(1)} open onOpenChange={()=>{}} motionEnabled={false} paused/>:<IslandScene progress={allModules(1)} animate={false}/>}

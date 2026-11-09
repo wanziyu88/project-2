@@ -36,6 +36,9 @@ export function Block({
   rotation?: Vec3;
   name?: string;
 }) {
+  const p = usePalette();
+  const roughness = color === p.pink || color === p.cream ? 0.94
+    : color === p.wood || color === p.lightWood ? 0.78 : 0.58;
   return (
     <RoundedBox
       name={name}
@@ -48,7 +51,7 @@ export function Block({
       castShadow
       receiveShadow
     >
-      <meshStandardMaterial color={color} roughness={0.78} />
+      <meshStandardMaterial color={color} roughness={roughness} />
     </RoundedBox>
   );
 }

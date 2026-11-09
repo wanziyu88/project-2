@@ -113,7 +113,7 @@ export function WoodMaterial({ color }: { color: string }) {
       map={maps.wood}
       bumpMap={maps.wood}
       bumpScale={0.006}
-      roughness={0.8}
+      roughness={0.72}
     />
   );
 }

@@ -1,6 +1,5 @@
 import { BrandLogo } from "@/components/BrandLogo";
 import {
-  Buildings,
   Tree,
   House,
   Waves,
@@ -9,6 +8,7 @@ import {
   ArrowUpRight,
 } from "@phosphor-icons/react";
 import type { Project, Workspace } from "@/types";
+import { sceneConfig } from "@/scene/sceneConfig";
 import { personalTasks } from "@/utils/personalProgress";
 const icons = { treehouse: Tree, dollhouse: House, pond: Waves };
 function ProjectChoices({
@@ -25,6 +25,10 @@ function ProjectChoices({
       {projects.map((p) => {
         const template = p.sceneTemplate || "treehouse",
           Icon = icons[template];
+        const sceneName = sceneConfig[template].name;
+        const displayName = p.id === "sprout" || p.name === `${sceneName} · 体验项目`
+          ? sceneName
+          : p.name;
         return (
           <button
             key={p.id}
@@ -34,7 +38,7 @@ function ProjectChoices({
           >
             <Icon size={25} weight="duotone" />
             <span>
-              <strong>{p.id === "sprout" ? "枫眠谷" : p.name}</strong>
+              <strong>{displayName}</strong>
               <small>
                 {p.teamName}
               </small>
@@ -54,14 +58,12 @@ export function WorkspaceMenu({
   data,
   personal,
   projectId,
-  onPersonal,
   onSelect,
   onCreate,
 }: {
   data: Workspace;
   personal: boolean;
   projectId?: string;
-  onPersonal: () => void;
   onSelect: (id: string) => void;
   onCreate: () => void;
 }) {
@@ -70,21 +72,6 @@ export function WorkspaceMenu({
       <a className="world-brand" href={import.meta.env.BASE_URL} aria-label="GridTogether，返回落地页">
         <BrandLogo />
       </a>
-      <div className="project-menu-list">
-        <button
-          className={personal ? "selected" : ""}
-          aria-pressed={personal}
-          onClick={onPersonal}
-        >
-          <Tree size={27} weight="duotone" />
-          <span>
-            <strong>个人森林</strong>
-            <small>收集各团队中由我完成的任务</small>
-          </span>
-          {personal && <Check size={17} />}
-        </button>
-      </div>
-      <details><summary>已归档项目</summary>{data.projects.filter(p=>p.archived).map(p=><div key={p.id} style={{padding:12}}><strong>{p.id === "sprout" ? "枫眠谷" : p.name}</strong>{data.tasks.filter(t=>t.projectId===p.id).map(t=><p key={t.id}>✓ {t.title}</p>)}</div>)}</details>
       <h2 className="space-group-heading">团队项目</h2>
       <ProjectChoices
         projects={data.projects.filter(p=>!p.archived)}

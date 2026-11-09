@@ -92,7 +92,8 @@ function partsFor(r: ForestMemory, detail: boolean, home = false) {
   return detail ? hit.full : hit.far;
 }
 type AnimationState = {
-  trail: Map<string,number>;
+  trail: Map<string, number>;
+  trailTint: Color;
   elapsed: number;
   introEnd: number;
   delays: Map<string, number>;
@@ -172,7 +173,7 @@ function PartBatch({
         const stamp=p.tileKey ? a.trail.get(p.tileKey) : undefined;
         const age=stamp===undefined?1:a.elapsed-stamp;
         const mix=age<.1?age/.1:age<.25?1:Math.max(0,1-(age-.25)/.65);
-        color.set(p.color).lerp(new Color("#F2B8D6"),mix);
+        color.set(p.color).lerp(a.trailTint, mix);
         mesh.current.setColorAt(i,color);
       }
       if(mesh.current.instanceColor)mesh.current.instanceColor.needsUpdate=true;
@@ -261,11 +262,14 @@ function ForestPet({ pet, records, origin, animation, motion, paused }: {
   const ref=useRef<Group>(null);
   const terrain=useMemo(()=>mapTerrain(records),[records]);
   const travel=useRef({from:"",to:"",time:0,previous:""});
+  useLayoutEffect(() => {
+    animation.current.trailTint.set(pet.color);
+  }, [animation, pet.color]);
   useFrame((_,dt)=>{
     if(!ref.current) return;
     const a=animation.current, state=travel.current;
     ref.current.visible=!paused && (a.cancelled || a.elapsed>a.introEnd);
-    if(!ref.current.visible || !motion) { a.trail.clear(); return; }
+    if(!ref.current.visible || !motion) { ref.current.scale.setScalar(.55); a.trail.clear(); return; }
     const from=terrain.get(state.from) ?? [...terrain.values()].find(t=>!t.blocked);
     if(!from) return;
     state.from=from.key;
@@ -280,7 +284,11 @@ function ForestPet({ pet, records, origin, animation, motion, paused }: {
     const x=from.x+((to?.x??from.x)-from.x)*t, z=from.z+((to?.z??from.z)-from.z)*t;
     const y=from.y+((to?.y??from.y)-from.y)*t;
     if(to) a.trail.set(t<.5?from.key:to.key,a.elapsed);
-    ref.current.position.set(x-origin[0],y+.11+Math.sin(t*Math.PI)*.22,z-origin[1]);
+    // Stretch in flight, then squash and settle with a damped landing rebound.
+    const stretch = to ? .16 * Math.sin(t * Math.PI) : -.16 * Math.exp(-9 * state.time) * Math.cos(20 * state.time);
+    const sy = 1 + stretch, sx = 1 / Math.sqrt(sy);
+    ref.current.scale.set(.55 * sx, .55 * sy, .55 * sx);
+    ref.current.position.set(x-origin[0],y+.11*sy+Math.sin(t*Math.PI)*.22,z-origin[1]);
     if(t===1) {state.previous=from.key;state.from=state.to;state.to="";state.time=0;}
   });
   return <group ref={ref} scale={.55}><Billboard><CompanionBody pet={pet} jelly /></Billboard></group>;
@@ -367,6 +375,7 @@ export function PersonalForestScene({
 }) {
   const animation = useRef<AnimationState>({
     trail: new Map(),
+    trailTint: new Color(),
     elapsed: 0,
     introEnd: 0,
     delays: new Map(),

@@ -13,8 +13,8 @@ export const MAX_RIPPLE_DISPLACEMENT = 0.065;
 export const WATER_EDGE_GAIN = 0.75;
 export const WATER_SEGMENTS = 224;
 export const WATER_OPTICS = {
-  color: "#c1e7db",
-  attenuationColor: "#b4e1d0",
+  color: "#a3dedc",
+  attenuationColor: "#8dd5d3",
   transmission: 0.84,
   thickness: 0.85,
   attenuationDistance: 3,

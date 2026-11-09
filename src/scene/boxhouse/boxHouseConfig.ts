@@ -37,17 +37,17 @@ export const MODULES: { id: ModuleId; name: string; stages: string[] }[] = [
   },
 ];
 export const PALETTE = {
-  shell: "#f4eee9",
-  lining: "#d7ebe4",
-  mint: "#b5ded5",
-  teal: "#6da99b",
-  pink: "#f5c2dd",
-  wood: "#cba989",
-  lightWood: "#e6cfac",
+  shell: "#f3e3ce",
+  lining: "#d6dfd0",
+  mint: "#92cabc",
+  teal: "#4f9384",
+  pink: "#e6a7bb",
+  wood: "#ad805c",
+  lightWood: "#d9b586",
   cream: "#fff9eb",
-  brass: "#b89b70",
+  brass: "#ac8751",
   dark: "#395e58",
-  leaf: "#83b8a1",
+  leaf: "#719b70",
   paper: "#fffdf6",
 };
 export type Palette = typeof PALETTE;
