@@ -1,3 +1,5 @@
+import Dock from "@/components/dock/Dock";
+import { useSceneMotion } from "@/scene/useSceneMotion";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   FolderSimple,
@@ -7,12 +9,8 @@ import {
   Users,
   FlowerLotus,
   Tree,
-  Sparkle,
-  SlidersHorizontal,
   PushPin,
   X,
-  ArrowsOut,
-  ArrowsIn,
 } from "@phosphor-icons/react";
 import { ForestHomeIcon } from "./ForestHomeIcons";
 
@@ -47,8 +45,7 @@ export function FloatingWorkspace({
         { id: "results", label: "团队成果", Icon: FlowerLotus },
         commonEntries[3],
       ] as const);
-  const [pinned, setPinned] = useState(false),
-    [wide, setWide] = useState(false);
+  const [pinned, setPinned] = useState(false);
   const openTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
       undefined,
     ),
@@ -58,7 +55,7 @@ export function FloatingWorkspace({
   );
   const panel = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
-  const ignoreFocus = useRef(false);
+  const motion = useSceneMotion();
   const current = useRef({ active, pinned, blocked });
   current.current = { active, pinned, blocked };
   const cancel = () => {
@@ -82,11 +79,9 @@ export function FloatingWorkspace({
     const id = current.current.active;
     onActive(null);
     setPinned(false);
-    setWide(false);
+
     if (id) {
-      ignoreFocus.current = true;
       buttons.current[id]?.focus();
-      ignoreFocus.current = false;
     }
   }
   function leave() {
@@ -126,67 +121,57 @@ export function FloatingWorkspace({
   });
   useEffect(() => {
     if (content.current) content.current.scrollTop = 0;
-    if (!active) {
-      setPinned(false);
-      setWide(false);
-    }
+    if (!active) setPinned(false);
   }, [active]);
   return (
     <>
-      <nav
-        className="forest-home-nav unified-workspace-nav"
-        aria-label="工作区工具"
-      >
-        <div className="edge-zone edge-forest" onPointerEnter={cancel} onPointerLeave={leave}>
-          <button
-            className="edge-trigger"
-            aria-label="个人森林"
-            aria-current={personal ? "page" : undefined}
-            disabled={blocked}
-            onClick={onPersonal}
-            title="个人森林"
-          >
-            <Tree size={25} weight="duotone" aria-hidden="true" />
-          </button>
-        </div>
-        {entries.map(({ id, label, Icon }) => (
-          <div
-            key={id}
-            className={`edge-zone edge-${id}`}
-            onPointerEnter={(e) => {
-              if (personal || e.pointerType !== "mouse") return;
-              cancel();
-              openTimer.current = setTimeout(() => open(id), 180);
-            }}
-            onPointerLeave={leave}
-          >
-            <button
-              ref={(el) => {
-                buttons.current[id] = el;
-              }}
-              className={`edge-trigger ${active === id ? "is-active" : ""}`}
-              aria-label={label}
-              aria-controls={`panel-${id}`}
-              aria-expanded={active === id}
-              onFocus={() => {
-                /* Focus alone keeps navigation stable; activate with Enter or Space. */
-              }}
-              onClick={() => (active === id && pinned ? close() : open(id, true))}
-              title={label}
-            >
-              {["tasks", "pet", "projects", "account"].includes(id) ? (
-                <ForestHomeIcon id={id} />
-              ) : (
-                <Icon
-                  aria-hidden="true"
-                  size={24}
-                  weight={active === id ? "duotone" : "regular"}
-                />
-              )}
-            </button>
-          </div>
-        ))}
-      </nav>
+      <Dock
+        className="workspace-dock"
+        label="工作区工具"
+        baseItemSize={44}
+        magnification={motion ? 57 : 44}
+        distance={86}
+        panelHeight={60}
+        gap={6}
+        theme="light"
+        tiles={false}
+        bounce={false}
+        showLabels={false}
+        showIndicators={false}
+        items={[
+          {
+            label: "个人森林",
+            icon: <Tree size={24} weight="duotone" aria-hidden="true" />,
+            onClick: onPersonal,
+            buttonProps: {
+              disabled: blocked,
+              "aria-current": personal ? "page" : undefined,
+              onPointerEnter: cancel,
+              onPointerLeave: leave,
+            },
+          },
+          ...entries.map(({ id, label, Icon }) => ({
+            label,
+            className: active === id ? "is-active" : undefined,
+            icon: id === "team" || id === "results"
+              ? <Icon size={24} weight={active === id ? "duotone" : "regular"} aria-hidden="true" />
+              : <ForestHomeIcon id={id} />,
+            onClick: () => active === id && (pinned || id === "tasks") ? close() : open(id, true),
+            buttonRef: (el: HTMLButtonElement | null) => { buttons.current[id] = el; },
+            buttonProps: {
+              disabled: blocked,
+              "aria-controls": `panel-${id}`,
+              "aria-expanded": active === id,
+              onPointerEnter: (event: React.PointerEvent<HTMLButtonElement>) => {
+                cancel();
+                if (!personal && id !== "tasks" && event.pointerType === "mouse")
+                  openTimer.current = setTimeout(() => open(id), 180);
+              },
+              onPointerLeave: leave,
+            },
+          })),
+        ]}
+      />
       {active && (
         <div className="mobile-dismiss" onClick={close} aria-hidden="true" />
       )}
@@ -195,7 +180,7 @@ export function FloatingWorkspace({
         tabIndex={-1}
         role="region"
         aria-label={entries.find((e) => e.id === active)?.label}
-        className={`floating-panel forest-home-panel unified-workspace-panel panel-${active || "none"} ${wide ? "panel-wide" : ""}`}
+        className={`floating-panel forest-home-panel unified-workspace-panel panel-${active || "none"}`}
         hidden={!active}
         onPointerEnter={cancel}
         onPointerLeave={leave}
@@ -203,24 +188,12 @@ export function FloatingWorkspace({
         onBlurCapture={leave}
         onInputCapture={() => setPinned(true)}
       >
-        <header className="floating-heading">
+        {active !== "tasks" && <header className="floating-heading">
           <h1>
 
             {entries.find((e) => e.id === active)?.label}
           </h1>
           <div>
-            {active === "tasks" && (
-              <button
-                className="icon-button"
-                aria-label={wide ? "收起工作区" : "展开工作区"}
-                onClick={() => {
-                  setWide((v) => !v);
-                  setPinned(true);
-                }}
-              >
-                {wide ? <ArrowsIn size={18} /> : <ArrowsOut size={18} />}
-              </button>
-            )}
             <button
               className={`icon-button ${pinned ? "selected" : ""}`}
               aria-label={pinned ? "取消固定面板" : "固定面板"}
@@ -237,7 +210,7 @@ export function FloatingWorkspace({
               <X size={20} />
             </button>
           </div>
-        </header>
+        </header>}
         <div className="floating-content" ref={content}>
           {entries.map(({ id }) => (
             <section
@@ -250,12 +223,6 @@ export function FloatingWorkspace({
             </section>
           ))}
         </div>
-        <footer
-          className="floating-footer"
-          hidden={personal || active === "projects"}
-        >
-          {pinned ? "已固定，可安心操作" : "移开收起 · 点击图钉固定"}
-        </footer>
       </div>
     </>
   );

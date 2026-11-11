@@ -115,19 +115,7 @@ export function CompanionPanel({
             aria-label="亲密度"
           />
           <p>
-            亲密度 {care.xp} ·{" "}
-            {level === 4
-              ? "已满级"
-              : `距下一级还差 ${levels[level + 1] - care.xp}`}
-          </p>
-          <p>
             积分 {care.points} · 点心 {care.food} 份
-          </p>
-          <p>
-            {today && care.pets
-              ? "今天已获得抚摸奖励"
-              : "今天首次抚摸可得 5 亲密度"}{" "}
-            · 可喂食 {feedRemaining} 次
           </p>
           <div className="pet-actions">
             <button onClick={() => playPet("pet")}>抚摸</button>
@@ -186,9 +174,6 @@ export function CompanionPanel({
           {confirmFood && (
             <button onClick={() => setConfirmFood(false)}>取消</button>
           )}
-          <small>
-            每累计 10 分钟有效使用时间获得 5 积分，每日最多 30 积分。
-          </small>
         </section>
       )}
       {tab === 1 && (
@@ -210,8 +195,7 @@ export function CompanionPanel({
               }
             />
           </label>
-          <fieldset>
-            <legend>形态</legend>
+          <fieldset aria-label="形态">
             <div className="pet-shapes">
               {shapes.map(([id, label]) => (
                 <button

@@ -1050,7 +1050,7 @@
   left: 0;
   top: 50%;
   transform: translateY(-50%);
-  width: clamp(200px, 15vw, 290px);
+  width: clamp(230px, 19vw, 340px);
   height: 48dvh;
   overflow: hidden;
 }
@@ -1085,10 +1085,14 @@
 .forest-memory-wheel .option-wheel { cursor: default; }
 .forest-memory-wheel .option-wheel:focus-visible { outline: 2px solid #00796f; outline-offset: -3px; }
 .forest-memory-wheel .option-wheel__item {
+  --memory-option-size: min(var(--ow-font-size), 3vw);
   max-width: calc(100% - var(--ow-inset) - 10px);
   white-space: normal;
   overflow-wrap: anywhere;
-  font-size: min(var(--ow-font-size), 3vw);
+  font-size: var(--memory-option-size);
+}
+.forest-memory-wheel .option-wheel__item--selected {
+  font-size: calc(var(--memory-option-size) * 1.5);
 }
 .forest-embedded .forest-panel { font-size: 14px; }
 .forest-embedded .forest-panel :is(small,.forest-outcome,.forest-task-meta p) { font-size: 12px; line-height: 1.65; }
@@ -1097,7 +1101,7 @@
 @media (max-width:650px) {
   .forest-memory-wheel { width: clamp(142px, 36vw, 200px); }
   .forest-memory-wheel .option-wheel__item {
-    font-size: clamp(16px, 5vw, 24px);
+    --memory-option-size: clamp(16px, 5vw, 24px);
   }
 }
 

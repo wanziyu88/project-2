@@ -41,7 +41,7 @@ describe("枫眠谷四人建设接入", () => {
     const data = s.getSnapshot(),
       p = data.projects[0];
     expect(p.name).toBe("枫眠谷 · 体验项目");
-    expect(data.schemaRevision).toBe(7);
+    expect(data.schemaRevision).toBe(10);
     expect(projectMembers(p, data.members).map((m) => m.id)).toEqual([
       "lin",
       "yu",

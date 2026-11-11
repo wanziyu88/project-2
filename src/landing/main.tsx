@@ -3,6 +3,9 @@ import React, { useState, useRef, lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import { Dialog } from "radix-ui";
 import { ArrowRight, List, X } from "@phosphor-icons/react";
+import Crosshair from "./react-bits/Crosshair";
+import GradientText from "./react-bits/GradientText";
+import Magnet from "./react-bits/Magnet";
 const LiveArtwork = lazy(() => import("./LiveArtwork").then(m => ({ default: m.LiveArtwork })));
 import "./landing.css";
 const workspace = `${import.meta.env.BASE_URL}?space=personal`;
@@ -29,6 +32,7 @@ const worlds = [
 function LandingPage() {
   const [menu, setMenu] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
+  const features = useRef<HTMLElement>(null);
   return (
     <main
       className="landing"
@@ -90,18 +94,26 @@ function LandingPage() {
           </Dialog.Root>
         </header>
         <div className="hero-copy">
-          <h1>Make Every Effort Visible.</h1>
+          <h1>
+            <GradientText colors={["#e62897", "#FF9FFC", "#B497CF"]} animationSpeed={8} variant="flow">
+              Make Every Effort Visible.
+            </GradientText>
+          </h1>
           <p>
             A creative workspace where team progress
             <br className="desktop-break" /> builds a shared 3D world.
           </p>
           <div className="actions">
-            <a className="button primary" href="#start">
-              Get Started <ArrowRight size={30} />
-            </a>
-            <a className="button secondary" href={workspace}>
-              Continue as Guest
-            </a>
+            <Magnet padding={100} magnetStrength={2} maxOffset={10}>
+              <a className="button primary" href="#start">
+                Get Started <ArrowRight size={30} />
+              </a>
+            </Magnet>
+            <Magnet padding={100} magnetStrength={2} maxOffset={10}>
+              <a className="button secondary" href={workspace}>
+                Continue as Guest
+              </a>
+            </Magnet>
           </div>
         </div>
         <div
@@ -112,7 +124,8 @@ function LandingPage() {
           <Suspense fallback={<span className="model-loading">Loading forest…</span>}><LiveArtwork /></Suspense>
         </div>
       </section>
-      <section id="features" className="section features">
+      <section id="features" className="section features" ref={features}>
+        <Crosshair containerRef={features} color="#315d52" targetEffect="lock" thickness={1} opacity={0.85} smoothing={0.35} showCoordinates />
         <p className="eyebrow">FEATURES</p>
         <h2>
           See how your work
@@ -126,7 +139,7 @@ function LandingPage() {
             "See progress update",
             "Build your world",
           ].map((item, index) => (
-            <li key={item}>
+            <li key={item} data-crosshair-target>
               <span>0{index + 1}</span>
               <h3>{item}</h3>
             </li>

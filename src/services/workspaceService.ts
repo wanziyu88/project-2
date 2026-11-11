@@ -48,6 +48,7 @@ import { projectMembers } from "@/utils/projectMembers";
 import { CABIN_COPY, CABIN_NODES } from "@/scene/cabin/cabinState";
 import {
   ensureScenePresets,
+  refreshDemoNames,
   hasAllScenePresets,
   WORKSPACE_REVISION,
 } from "./scenePresets";
@@ -227,6 +228,12 @@ function load(): Workspace {
   return initial;
 }
 function normalize(value: Workspace) {
+  if ((value.schemaRevision ?? 0) < 10) {
+    for (const pet of Object.values(value.companions ?? {})) {
+      const legacyShape: string | undefined = pet.shape;
+      if (legacyShape === "cloud" || legacyShape === "jelly") pet.shape = "star";
+    }
+  }
   const freshPet = !value.companions;
   if (!value.petRevision && !freshPet) {
     try {
@@ -291,6 +298,7 @@ function normalize(value: Workspace) {
     if (project.sceneTemplate === "treehouse")
       migrateCabin(project, value.tasks, value.members);
   ensureScenePresets(value);
+  refreshDemoNames(value);
   for (const member of value.members) {
     const pet = value.companions[member.id];
     if (!shapes.some(([id]) => id === pet.shape))

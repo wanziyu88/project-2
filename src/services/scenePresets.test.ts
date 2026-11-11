@@ -7,6 +7,7 @@ import { ensureScenePresets, hasAllScenePresets } from "./scenePresets";
 import { projectMembers } from "@/utils/projectMembers";
 import { migrateCabin } from "@/utils/cabinProgress";
 import { validCompletion } from "@/utils/islandProgress";
+import { syncPersonalForest } from "@/utils/personalForest";
 const key = "gridtogether-demo-v1",
   backup = "gridtogether-before-scene-presets";
 const map = new Map<string, string>();
@@ -19,6 +20,32 @@ beforeEach(() => {
   });
 });
 describe("三个默认场景项目", () => {
+  it("同步升级已保存的重复任务和森林记录，保留历史地块", async () => {
+    const old = createSeed();
+    old.schemaRevision = 7;
+    ensureScenePresets(old);
+    syncPersonalForest(old);
+    const before = old.forestMemories!.lin.filter(
+      (record) => record.taskTitle === "明确产品核心功能",
+    );
+    expect(before).toHaveLength(3);
+    map.set(key, JSON.stringify(old));
+
+    const { workspaceService } = await import("./workspaceService");
+    const stored = JSON.parse(map.get(key)!);
+    const data = workspaceService.getSnapshot();
+    const titles = before.map((record) => {
+      const task = data.tasks.find((item) => item.id === record.taskId)!;
+      const memory = data.forestMemories!.lin.find((item) => item.id === record.id)!;
+      expect(memory.taskTitle).toBe(task.title);
+      expect(memory.plot).toEqual(record.plot);
+      expect(memory.outcome).toContain(task.title);
+      expect(task.title).not.toBe("明确产品核心功能");
+      return task.title;
+    });
+    expect(new Set(titles).size).toBe(3);
+    expect(stored.forestMemories).toEqual(data.forestMemories);
+  });
   it("全新浏览器自动保存三套场景，成员分别为4/3/5且所有样例记录唯一有效", async () => {
     const { workspaceService: s } = await import("./workspaceService");
     const data = s.getSnapshot();
@@ -70,7 +97,7 @@ describe("三个默认场景项目", () => {
     expect(data.activities).toEqual(old.activities);
     expect(data.personalScenes!.lin).toEqual(old.personalScenes.lin);
     expect(map.get(backup)).toBe(raw);
-    expect(data.schemaRevision).toBe(7);
+    expect(data.schemaRevision).toBe(10);
     vi.resetModules();
     const { workspaceService: reload } = await import("./workspaceService");
     expect(reload.getSnapshot()).toEqual(data);

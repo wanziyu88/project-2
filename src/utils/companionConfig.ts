@@ -1,10 +1,9 @@
 export const shapes = [
-  ["jelly", "果冻"],
+  ["star", "星星"],
   ["round", "圆形"],
   ["pebble", "卵石"],
   ["square", "圆角方形"],
   ["capsule", "胶囊"],
-  ["hexagon", "六边形"],
   ["cloud", "云朵"],
   ["drop", "水滴"],
 ] as const;
@@ -27,13 +26,13 @@ export const companionColor = (color: string) => legacyColors[color.toLowerCase(
 export const presets: Record<string, readonly [PetShape, string]> = {
   lin: ["round", palette[0][1]],
   yu: ["square", palette[3][1]],
-  chen: ["hexagon", palette[0][1]],
+  chen: ["round", palette[0][1]],
   an: ["pebble", palette[2][1]],
   he: ["cloud", palette[1][1]],
 };
 export const teamLooks: Record<string, { shape: PetShape; color: string }> = {
   yu: { shape: "capsule", color: palette[3][1] },
-  chen: { shape: "jelly", color: palette[1][1] },
+  chen: { shape: "star", color: palette[1][1] },
   an: { shape: "round", color: palette[2][1] },
   he: { shape: "pebble", color: palette[0][1] },
 };

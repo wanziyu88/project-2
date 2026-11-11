@@ -1,6 +1,8 @@
 import { useEffect, useMemo, type Ref } from "react";
 import {
   BackSide,
+  ExtrudeGeometry,
+  Shape,
   SphereGeometry,
   type Group,
 } from "three";
@@ -15,6 +17,22 @@ export function CompanionBody({
   eyeRig?: Ref<Group>;
 }) {
   const geometry = useMemo(() => {
+    if (pet.shape === "cloud") {
+      const outline = new Shape();
+      outline.moveTo(-.17, -.13);
+      outline.bezierCurveTo(-.32, -.13, -.32, .06, -.17, .07);
+      outline.bezierCurveTo(-.16, .24, .07, .27, .13, .11);
+      outline.bezierCurveTo(.29, .16, .34, -.02, .24, -.095);
+      outline.quadraticCurveTo(.20, -.13, .14, -.13);
+      outline.closePath();
+      const cloud = new ExtrudeGeometry(outline, {
+        depth: .25, bevelSize: .038, bevelThickness: .046,
+        bevelSegments: 5, curveSegments: 16,
+      });
+      cloud.translate(0, 0, -.125);
+      cloud.computeBoundingBox();
+      return cloud;
+    }
     const g = new SphereGeometry(0.24, 40, 24);
     const positions = g.attributes.position;
     for (let i = 0; i < positions.count; i++) {
@@ -23,21 +41,11 @@ export function CompanionBody({
         z = positions.getZ(i);
       const angle = Math.atan2(y, x);
       const radius = Math.hypot(x, y);
-      const polygon = (sides: number) => {
-        const sector = (2 * Math.PI) / sides;
-        const a = ((angle - Math.PI / 2 + Math.PI * 4) % sector) - sector / 2;
-        return 0.28 + (0.72 * Math.cos(sector / 2)) / Math.cos(a);
-      };
       let sx = 1,
         sy = 1,
         depth = 0.82,
         xShift = 0;
       switch (pet.shape) {
-        case "jelly":
-          sx = 1.12 - .1 * y / .24;
-          sy = .94 + .05 * Math.sin(angle * 3 + .4);
-          xShift = .028 * y / .24;
-          break;
         case "pebble":
           sx = 1.08 + (0.08 * y) / 0.24;
           sy = 0.86;
@@ -55,12 +63,7 @@ export function CompanionBody({
           sy = depth = .92;
           xShift = 0.11 * Math.tanh((14 * x) / 0.24);
           break;
-        case "hexagon":
-          sx = polygon(6) * 1.05;
-          sy = polygon(6);
-          depth = 0.72;
-          break;
-        case "cloud":
+        case "star":
           sx = sy = 1.04 + (0.07 * Math.cos(5 * angle + 0.45) * radius) / 0.24;
           depth = 0.78;
           break;

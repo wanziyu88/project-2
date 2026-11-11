@@ -1,3 +1,4 @@
+import { BrandLogo } from "@/components/BrandLogo";
 import { dateKey } from "./TaskCalendar";
 import { useUnsavedChanges } from "@/utils/useUnsavedChanges";
 import { projectMembers } from "@/utils/projectMembers";
@@ -118,7 +119,7 @@ function TaskEditor({
         else close();
       }}
     >
-      <DialogContent className="task-dialog" {...(task ? { "aria-describedby": undefined } : {})}>
+      <DialogContent className="task-dialog" aria-describedby={undefined}>
         <Dialog open={confirmDiscard} onOpenChange={setConfirmDiscard}>
           <DialogContent showCloseButton={false}>
             <DialogHeader>
@@ -142,10 +143,10 @@ function TaskEditor({
           </DialogContent>
         </Dialog>
         <DialogHeader>
+          {!task && <div className="task-dialog-brand"><BrandLogo /></div>}
           <DialogTitle>
-            {task ? `所属项目：${project?.name ?? "未知项目"}` : "添加一个小目标"}
+            {task ? `所属项目：${project?.name ?? "未知项目"}` : "添加待办"}
           </DialogTitle>
-          {!task && <DialogDescription>把大大的想法，拆成可以一起完成的小小行动。</DialogDescription>}
         </DialogHeader>
         <div
           className="form-body"

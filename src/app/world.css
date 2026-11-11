@@ -1332,8 +1332,9 @@ body {
 .shape-pebble { border-radius: 55% 45% 48% 52%; transform: scaleY(.82); }
 .shape-square { border-radius: 24%; }
 .shape-capsule { width: 25px; height: 15px; border-radius: 999px; }
-.shape-hexagon { clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); border-radius: 0; }
-.shape-cloud { border-radius: 45%; box-shadow: 4px 1px #80c9bc, -4px 1px #80c9bc; }
+.shape-star { clip-path: polygon(50% 0, 64% 32%, 100% 38%, 74% 63%, 81% 100%, 50% 81%, 19% 100%, 26% 63%, 0 38%, 36% 32%); border-radius: 0; }
+.shape-cloud { border-radius: 999px; height: 11px; position: relative; margin-top: 7px; }
+.shape-cloud::before { content: ""; position: absolute; width: 11px; height: 11px; border-radius: 50%; background: inherit; left: 4px; top: -5px; }
 .shape-drop { transform: rotate(-45deg) scale(.9); border-radius: 50% 0 50% 50%; }
 
 .world-forest-home {
@@ -1514,8 +1515,6 @@ body {
 .calendar-grid .calendar-mobile-count { display: none; }
 @media (max-width:650px) { .calendar-grid .calendar-mobile-count { display: block; } }
 
-.world-shell .unified-workspace-panel.panel-tasks.panel-wide { left: 3%; right: 3%; }
-@media (max-width:650px) { .world-shell .unified-workspace-panel.panel-tasks.panel-wide { left: 10px; right: 10px; } }
 /* The same return-to-landing brand is available in every workspace. */
 .workspace-brand-header { position: absolute; z-index: 12; top: clamp(21px, 8.52vh, 92px); left: clamp(14px, 5.26vw, 101px); }
 .workspace-brand-link { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; color: #315d52; font: 700 clamp(16px, 1.667vw, 32px)/1.2 Inter, "Segoe UI", sans-serif; border-radius: 8px; text-decoration: none; }
@@ -1530,6 +1529,52 @@ body {
   .world-shell .unified-workspace-panel, .world-shell .unified-workspace-panel.panel-tasks { top: max(134px, calc(env(safe-area-inset-top) + 122px)); }
 }
 .workspace-brand-link { pointer-events: auto; }
+.world-shell .workspace-dock {
+  z-index: 21;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  border-radius: 999px;
+  border: 1px solid #d5e9e4;
+  background: #fffffff2;
+  box-shadow: 0 4px 18px #345e5210;
+  backdrop-filter: none;
+}
+.workspace-dock .dock-face { color: #526b65; border-radius: 50%; }
+.workspace-dock .dock-item:hover .dock-face { background: #e7f5f1; }
+.workspace-dock .dock-item[aria-current="page"] .dock-face { background: #e7f5f1; color: #00786c; }
+.workspace-dock .dock-item.is-active .dock-face { background: #bd247f; color: white; }
+.workspace-dock .dock-item:focus-visible .dock-face { outline-color: #00796f; }
+.workspace-dock .forest-home-icon { position: relative; display: block; flex: 0 0 42px; width: 42px; height: 42px; transform: scale(.64); }
+.workspace-dock .dock-item.is-active .forest-home-icon { filter: brightness(0) invert(1); }
+.world-shell .weekly-progress { bottom: calc(max(16px, env(safe-area-inset-bottom)) + 76px); }
+.world-shell .unified-workspace-panel {
+  top: auto;
+  bottom: calc(max(16px, env(safe-area-inset-bottom)) + 76px);
+  max-height: calc(100dvh - max(16px, env(safe-area-inset-bottom)) - 124px);
+}
+.world-shell .unified-workspace-panel.panel-tasks {
+  top: max(48px, env(safe-area-inset-top));
+  bottom: calc(max(16px, env(safe-area-inset-bottom)) + 76px);
+}
+.unified-workspace-panel.panel-tasks .glass-calendar {
+  position: relative;
+  padding: 16px 24px;
+}
+.unified-workspace-panel.panel-tasks .calendar-filters { margin: 8px 0; }
+.unified-workspace-panel.panel-tasks .calendar-month .calendar-cell { min-height: clamp(40px, 6.2dvh, 62px); }
+.unified-workspace-panel.panel-tasks .calendar-week .calendar-cell { min-height: clamp(100px, 25dvh, 200px); }
+.unified-workspace-panel.panel-tasks .calendar-chip { padding-block: 0; margin-top: 1px; line-height: 1.3; }
+.unified-workspace-panel.panel-tasks .calendar-agenda { min-height: 52px; padding-right: 66px; }
+.unified-workspace-panel.panel-tasks .calendar-add { position: absolute; right: 24px; bottom: 16px; margin: 0; }
+.task-dialog-brand .gridtogether-logo { width: 155px; }
+.pet-preview { overflow: hidden; }
+@media (max-width: 650px) {
+  .world-shell .unified-workspace-panel, .world-shell .unified-workspace-panel.panel-tasks {
+    top: max(62px, calc(env(safe-area-inset-top) + 50px));
+  }
+  .unified-workspace-panel.panel-tasks .glass-calendar { padding: 12px; }
+  .unified-workspace-panel.panel-tasks .calendar-date { min-height: 32px; }
+  .unified-workspace-panel.panel-tasks .calendar-add { right: 12px; bottom: 12px; }
+}
 @media (max-width: 360px) {
   .world-shell .unified-workspace-nav { gap: 0; padding-inline: 3px; }
   .world-shell { --forest-nav-right: max(4px, env(safe-area-inset-right)); }

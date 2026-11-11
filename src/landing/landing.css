@@ -115,6 +115,8 @@ h1 {
   line-height: 1.45;
   margin: 0;
 }
+.hero-copy h1 { background: none; color: #e62897; }
+#features { position: relative; overflow: clip; }
 .actions {
   display: flex;
   gap: 20px;

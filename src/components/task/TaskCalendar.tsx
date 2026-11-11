@@ -174,7 +174,6 @@ export function TaskCalendar({
         </div>
       </div>
       <div className="calendar-toolbar calendar-filters">
-        <button onClick={() => selectDate(new Date())}>今天</button>
         {personal ? (
           <select
             aria-label="筛选项目"

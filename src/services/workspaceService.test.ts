@@ -24,6 +24,7 @@ describe("本地成果与场景事务", () => {
     old.calendarRevision = 2;
     old.members = old.members.filter((m) => m.id !== "he");
     old.tasks = old.tasks.filter((t) => t.assigneeId !== "he");
+    old.tasks.find((t) => t.id === "task-5")!.title = "用户保存的任务名称";
     const raw = JSON.stringify(old);
     map.set("gridtogether-demo-v1", raw);
     const { workspaceService: s } = await import("./workspaceService");

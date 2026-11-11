@@ -23,5 +23,5 @@ export function companionOf(data: Workspace, member: Member): Companion {
 }
 
 export function forestCompanion(pet: Companion): Companion {
-  return pet.forestAppearanceSet ? { ...pet, color: companionColor(pet.color), accessory: "none" } : { ...pet, shape: "jelly", color: palette[0][1], accessory: "none" };
+  return pet.forestAppearanceSet ? { ...pet, color: companionColor(pet.color), accessory: "none" } : { ...pet, shape: "star", color: palette[0][1], accessory: "none" };
 }
