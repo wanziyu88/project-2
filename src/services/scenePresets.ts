@@ -1,5 +1,5 @@
-import type { SceneTemplate, Workspace } from "@/types";
-import { sceneConfig, sceneTemplates } from "@/scene/sceneConfig";
+import type { Project, SceneTemplate, Task, Workspace } from "@/types";
+import { sceneTemplates } from "@/scene/sceneConfig";
 import { migrateCabin } from "@/utils/cabinProgress";
 import { migrateBoxHouse } from "@/utils/boxHouseProgress";
 import {
@@ -7,9 +7,22 @@ import {
   validCompletion,
 } from "@/utils/islandProgress";
 import { progressOf } from "@/utils/progress";
-import { createSeed } from "./seed";
+import { projectMembers } from "@/utils/projectMembers";
+import { createSeed, demoDate } from "./seed";
+import { demoProjectPlan } from "./demoProjectPlan";
 
-export const WORKSPACE_REVISION = 10;
+export const WORKSPACE_REVISION = 14;
+export const presetBackupKey = "gridtogether-before-project-roster";
+
+const legacySceneNames: Record<SceneTemplate, string> = {
+  treehouse: "枫眠谷",
+  dollhouse: "方寸之间",
+  pond: "椰风屿",
+};
+
+export function legacyDemoProjectName(template: SceneTemplate) {
+  return `${legacySceneNames[template]} · 体验项目`;
+}
 
 const demoTeamNames: Record<SceneTemplate, string> = {
   treehouse: "枫林营造队",
@@ -24,6 +37,140 @@ const coreTitles: Record<SceneTemplate, string> = {
   pond: "规划海岛建设节点",
 };
 
+function legacyDemoTemplate(project: Project): SceneTemplate | undefined {
+  if (project.archived || project.membership) return;
+  const template = project.sceneTemplate ?? "treehouse";
+  if (project.id === "sprout" && template === "treehouse" &&
+    project.name === "让灵感落地 · 创意协作平台") return template;
+  const demoId = /^demo-(treehouse|dollhouse|pond)(?:-\d+)?$/.exec(project.id);
+  if (demoId?.[1] === template && (project.name === legacyDemoProjectName(template) ||
+    (template === "pond" && project.name === "池塘生态 · 体验项目"))) return template;
+}
+
+export function hasLegacyDemoProject(value: Workspace) {
+  return value.projects.some(legacyDemoTemplate);
+}
+
+function isConstructionPlaceholder(task: Task, project: Project, members: string[]) {
+  const prefix = `calendar-demo-${project.id}-`;
+  if (!task.id.startsWith(prefix)) return false;
+  const suffix = task.id.slice(prefix.length);
+  if (!/^\d+$/.test(suffix) || task.description !== "团队建设演示待办" ||
+    task.weight !== 1 || task.priority !== "medium" || task.comments.length ||
+    task.assigneeId !== members[Number(suffix) % members.length] ||
+    task.deadline !== task.scheduleStart || task.deadline !== task.scheduleEnd) return false;
+  if (!task.completedAt) {
+    return task.status === "todo" && /^推进建设细节 \d+$/.test(task.title) && !task.deliverables.length;
+  }
+  const [result] = task.deliverables;
+  return task.status === "done" && task.title === `完成建设验收 ${Number(suffix) + 1}` &&
+    task.deliverables.length === 1 && result.id === `${task.id}-result` &&
+    result.name === "验收记录" && result.type === "text" &&
+    result.content === "建设细节已确认并归档。" && result.createdAt === task.completedAt;
+}
+
+/** Update recognizable presets in place while retaining authored tasks and submissions. */
+export function upgradeDemoProjects(value: Workspace, projects = value.projects) {
+  if (!projects.some(legacyDemoTemplate)) return;
+  const seed = createSeed();
+  const used = new Set(value.tasks.map(task => task.id));
+  const retired = new Set<string>();
+  for (const project of projects) {
+    const template = legacyDemoTemplate(project);
+    if (!template) continue;
+    const plan = demoProjectPlan[template];
+    const tasks = value.tasks.filter(task => task.projectId === project.id);
+    const members = projectMembers(project, value.members).map(member => member.id);
+    const newTasks: Task[] = [];
+    const renamed = new Map<string, { oldTitle: string; task: Task; oldOutcome?: string }>();
+    const previousProjectName = project.name;
+    project.name = plan.name;
+    if (["灵感发芽小队", demoTeamNames[template]].includes(project.teamName)) project.teamName = plan.team;
+    if (project.description === seed.projects[0].description) project.description = plan.description;
+
+    for (const [index, [title, assigneeId, category]] of plan.tasks.entries()) {
+      if (!members.includes(assigneeId)) continue;
+      const source = seed.tasks[index];
+      if (!source) {
+        const number = index - seed.tasks.length + 1;
+        const deadline = demoDate(number);
+        newTasks.push({
+          id: uniqueId(`preset-delivery-${project.id}-${number}`, used),
+          projectId: project.id,
+          title, assigneeId, description: `任务分类 · ${category}`,
+          status: "todo", deadline, scheduleStart: deadline, scheduleEnd: deadline,
+          weight: 1, priority: "medium",
+          deliverables: [], comments: [],
+        });
+        continue;
+      }
+      const preferredId = project.id === "sprout" ? source.id : `${project.id}-${source.id}`;
+      const defaultTitles = [source.title, ...(index === 5 ? [coreTitles[template]] : [])];
+      const task = tasks.find(item => (item.id === preferredId ||
+        (item.id.startsWith(`${preferredId}-`) && /^\d+$/.test(item.id.slice(preferredId.length + 1)))) &&
+        defaultTitles.includes(item.title) && item.description === source.description);
+      if (!task) continue;
+      const oldTitle = task.title;
+      task.title = title;
+      // Recognize pre-calendar, pre-construction and normalized versions of demo ownership.
+      if ([source.assigneeId, assigneeId, ...(source.id === "task-he" ? ["chen", "an"] : []),
+        ...(template === "dollhouse" && index === 6 ? ["yu"] : [])].includes(task.assigneeId))
+        task.assigneeId = assigneeId;
+      task.description = `任务分类 · ${category}${task.status === "done" ? "\n沿用原完成状态，交付成果待核验。" : ""}`;
+      const oldResult = source.deliverables[0];
+      const result = oldResult && task.deliverables.find(item => item.type === "text" &&
+        (item.id === oldResult.id || item.id.startsWith(`${project.id}-${oldResult.id}`)) &&
+        item.name === oldResult.name &&
+        (item.content === oldResult.content || item.content === oldResult.content.replace(source.title, oldTitle)));
+      const oldOutcome = result?.content;
+      if (result) result.content = `预设成果记录：${title}。沿用原完成状态，交付成果待核验。`;
+      renamed.set(task.id, { oldTitle, task, oldOutcome });
+    }
+    value.tasks.push(...newTasks);
+    const placeholderMembers = members.filter(id => id !== "lin");
+    for (const task of tasks)
+      if (isConstructionPlaceholder(task, project, placeholderMembers)) retired.add(task.id);
+
+    for (const records of Object.values(value.forestMemories ?? {})) {
+      for (const record of records) {
+        if (record.projectId !== project.id) continue;
+        const change = renamed.get(record.taskId);
+        if (!change) continue;
+        if (record.projectName === previousProjectName) record.projectName = project.name;
+        if (record.taskTitle === change.oldTitle ||
+          (change.oldOutcome && record.outcome.includes(change.oldOutcome))) record.taskTitle = change.task.title;
+        const result = change.task.deliverables[0];
+        if (change.oldOutcome && result) record.outcome = record.outcome.replace(change.oldOutcome, result.content);
+      }
+    }
+    for (const activity of value.activities) {
+      if (activity.projectId !== project.id) continue;
+      for (const { oldTitle, task } of renamed.values())
+        activity.text = activity.text.replaceAll(`「${oldTitle}」`, `「${task.title}」`);
+    }
+  }
+  value.tasks = value.tasks.filter(task => !retired.has(task.id));
+  for (const [memberId, records] of Object.entries(value.forestMemories ?? {})) {
+    value.forestMemories![memberId] = records.filter(record => !retired.has(record.taskId));
+  }
+}
+
+export function schedulePreviouslyUndatedPresetTasks(value: Workspace) {
+  for (const task of value.tasks) {
+    const match = /^preset-delivery-(.+)-([1-3])$/.exec(task.id);
+    if (!match || match[1] !== task.projectId || task.deadline || task.scheduleStart ||
+      task.scheduleEnd || task.status !== "todo" || task.comments.length) continue;
+    const project = value.projects.find(item => item.id === task.projectId);
+    if (!project) continue;
+    const plan = demoProjectPlan[project.sceneTemplate ?? "treehouse"];
+    const number = Number(match[2]);
+    const [title, assigneeId, category] = plan.tasks.slice(-3)[number - 1];
+    if (task.title !== title || task.assigneeId !== assigneeId ||
+      task.description !== `任务分类 · ${category}`) continue;
+    task.deadline = task.scheduleStart = task.scheduleEnd = demoDate(number);
+  }
+}
+
 /** Rename the original demo task and its historical copies without changing their IDs. */
 export function refreshDemoNames(value: Workspace) {
   for (const project of value.projects) {
@@ -31,7 +178,7 @@ export function refreshDemoNames(value: Workspace) {
     const original = project.id === "sprout" &&
       project.name === "让灵感落地 · 创意协作平台";
     const preset = /^demo-(treehouse|dollhouse|pond)(?:-\d+)?$/.test(project.id) &&
-      project.name === `${sceneConfig[template].name} · 体验项目`;
+      project.name === legacyDemoProjectName(template);
     if (!original && !preset) continue;
     if (project.teamName === "灵感发芽小队")
       project.teamName = demoTeamNames[template];
@@ -117,7 +264,7 @@ export function ensureScenePresets(value: Workspace): SceneTemplate[] {
     const project = {
       ...structuredClone(seed.projects[0]),
       id,
-      name: `${sceneConfig[template].name} · 体验项目`,
+      name: legacyDemoProjectName(template),
       sceneTemplate: template,
     };
     if (template === "treehouse") migrateCabin(project, tasks, value.members);

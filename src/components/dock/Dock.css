@@ -5,6 +5,8 @@
   gap: var(--dock-gap);
   box-sizing: border-box;
   padding: var(--dock-pad);
+  padding-inline-start: calc(var(--dock-pad) + max(0px, var(--dock-center-balance, 0px)));
+  padding-inline-end: calc(var(--dock-pad) + max(0px, 0px - var(--dock-center-balance, 0px)));
   border-radius: calc(var(--dock-base) * var(--dock-round) * 0.5 + var(--dock-pad));
   background: var(--dock-panel);
   box-shadow:

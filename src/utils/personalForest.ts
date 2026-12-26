@@ -37,7 +37,7 @@ export function syncPersonalForest(data: Workspace) {
           : "unknown",
       source: "task",
       outcome: task.deliverables
-        .map((d) => `${d.name}：${d.content}`)
+        .map((d) => `${d.name}: ${d.content}`)
         .join("\n"),
     });
     data.forestMemories[owner.id] = records;

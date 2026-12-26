@@ -660,6 +660,17 @@ export function plotModelBounds(r: ForestMemory) {
   return box;
 }
 
+const treeBoundsCache = new WeakMap<ForestMemory, Box3>();
+export function plotTreeBounds(record: ForestMemory) {
+  let bounds = treeBoundsCache.get(record);
+  if (!bounds) {
+    const parts = buildHomePlotParts(record).filter((part) => part.plantRoot);
+    bounds = boundsForParts(parts);
+    treeBoundsCache.set(record, bounds);
+  }
+  return bounds;
+}
+
 /** Twelve reserved cells per task keep positions stable when impact changes. */
 export function buildMapPlotParts(r: ForestMemory, detail = true): Part[] {
   const b = new Builder(r.id);

@@ -32,7 +32,7 @@ export function createCabinConstruction(
     const member =
       members.find((m) => m.id === preferred[id] && !used.has(m.id)) ||
       members.find((m) => !used.has(m.id));
-    if (!member) throw Error("枫眠谷需要四位不同的建设伙伴。");
+    if (!member) throw Error("Maple Hollow requires four distinct teammates.");
     owners[id] = member.id;
     used.add(member.id);
   }

@@ -175,12 +175,14 @@ export function CaseStickers({
   texture,
   motionEnabled = true,
   ready = () => true,
+  showPositionControls = false,
 }: {
   part: "lid" | "base";
   stage: number;
   texture: Texture;
   motionEnabled?: boolean;
   ready?: () => boolean;
+  showPositionControls?: boolean;
 }) {
   const [selectedSticker, setSelectedSticker] = useState(lid[0].id);
   const [placementNotice, setPlacementNotice] = useState("");
@@ -272,12 +274,12 @@ export function CaseStickers({
   };
   function nudge(direction: Point) {
     if (!ready()) {
-      setPlacementNotice("请等待箱盖完成开合后调整。");
+      setPlacementNotice("Wait for the lid to stop moving.");
       return;
     }
     const sticker = placed.find((s) => s.id === selectedSticker);
     if (!sticker) {
-      setPlacementNotice("该贴纸将在后续建设阶段出现，请选择其他贴纸。");
+      setPlacementNotice("This sticker unlocks later. Select another one.");
       return;
     }
     const from: Point = [sticker.at[0], sticker.at[2]];
@@ -288,8 +290,8 @@ export function CaseStickers({
     commit(sticker.id, next);
     setPlacementNotice(
       Math.hypot(next[0] - from[0], next[1] - from[1]) < 0.001
-        ? "已到达窗户或箱盖边界。"
-        : "贴纸位置已保存。",
+        ? "Sticker reached an edge."
+        : "Sticker position saved.",
     );
   }
   const layouts = placed.filter((s) => stage === 1 || s.early);
@@ -409,7 +411,7 @@ export function CaseStickers({
           side={DoubleSide}
         />
       </mesh>
-      {part === "lid" && (
+      {part === "lid" && showPositionControls && (
         <Html
           fullscreen
           style={{ pointerEvents: "none" }}
@@ -431,27 +433,27 @@ export function CaseStickers({
               }
             }}
           >
-            <summary>调整上盖贴纸</summary>
+            <summary>Arrange Lid Stickers</summary>
             <label>
-              选择贴纸
+              Choose Sticker
               <select
                 value={selectedSticker}
                 onChange={(e) => setSelectedSticker(Number(e.target.value))}
               >
                 {layouts.map((s) => (
                   <option key={s.id} value={s.id}>
-                    贴纸 {s.id + 1}
+                    Sticker {s.id + 1}
                   </option>
                 ))}
               </select>
             </label>
-            <div role="group" aria-label="移动所选贴纸">
+            <div role="group" aria-label="Move selected sticker">
               {(
                 [
-                  ["左移", [-0.04, 0]],
-                  ["上移", [0, -0.04]],
-                  ["下移", [0, 0.04]],
-                  ["右移", [0.04, 0]],
+                  ["Move left", [-0.04, 0]],
+                  ["Move up", [0, -0.04]],
+                  ["Move down", [0, 0.04]],
+                  ["Move right", [0.04, 0]],
                 ] as [string, Point][]
               ).map(([label, direction]) => (
                 <button
@@ -465,7 +467,7 @@ export function CaseStickers({
             </div>
             <p role="status">
               {placementNotice ||
-                "点击按钮或聚焦按钮后按方向键微调，自动避开窗户。"}
+                "Use the buttons or arrow keys to move stickers around the window."}
             </p>
           </details>
         </Html>

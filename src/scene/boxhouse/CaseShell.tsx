@@ -34,7 +34,7 @@ export function CaseBase({ stage }: { stage: number }) {
             height={0.04}
             width={SIZE.width - 0.04}
             depth={SIZE.depth - 0.04}
-            color={p.mint}
+            color={p.shell}
             wall={0.12}
           />
           {[-1.8, 1.8].map((x) => (

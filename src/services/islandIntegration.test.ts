@@ -55,7 +55,7 @@ describe("island integration and stored progress", () => {
     ).toBe(5);
     expect(saved.projects[0].islandConstruction!.built.house).toBe(memberIslandProgress(saved.tasks,saved.projects[0].id,saved.projects[0].islandConstruction!.owners.house).node);
     expect(map.get("gridtogether-before-yefeng-isle")).toBe(raw);
-    expect(s.getLoadWarning()).toContain("核对");
+    expect(s.getLoadWarning()).toContain("Review Scene & Progress");
     expect(JSON.parse(map.get(key)!)).toEqual(saved);
   });
   it("migrates an old four-person pond without changing tasks, backing up once", async () => {

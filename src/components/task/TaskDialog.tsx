@@ -21,16 +21,34 @@ export function TaskDialog({ initialDate = "" }: { initialDate?: string }) {
   const data = useWorkspace();
   const existing = data.tasks.find((t) => t.id === ui.taskId);
   if (!existing && !ui.creatingTask) return null;
+  function close() {
+    ui.openTask(null);
+    ui.setCreatingTask(false);
+  }
+  if (existing && ui.taskMode === "deliverable") {
+    return <TaskSubmission key={existing.id} task={existing} close={close} />;
+  }
   return (
     <TaskEditor
       key={existing?.id || "new"}
       task={existing}
       initialDate={initialDate}
-      close={() => {
-        ui.openTask(null);
-        ui.setCreatingTask(false);
-      }}
+      close={close}
     />
+  );
+}
+function TaskSubmission({ task, close }: { task: Task; close: () => void }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <Dialog open onOpenChange={open => { if (!open && !busy) close(); }}>
+      <DialogContent className="task-dialog" showCloseButton={!busy}>
+        <DialogHeader>
+          <DialogTitle>Complete Task</DialogTitle>
+          <DialogDescription>{task.title}</DialogDescription>
+        </DialogHeader>
+        <DeliverableForm task={task} close={close} onBusy={setBusy} />
+      </DialogContent>
+    </Dialog>
   );
 }
 function TaskEditor({
@@ -75,11 +93,11 @@ function TaskEditor({
   const current = data.tasks.find((t) => t.id === task?.id) || task;
   function save() {
     const next: Record<string, string> = {};
-    if (!title.trim()) next.title = "请填写任务名称";
-    if (!deadline) next.deadline = "请选择截止日期";
-    if (!projectId) next.project = "请选择所属项目";
+    if (!title.trim()) next.title = "Enter a task name.";
+    if (!deadline) next.deadline = "Choose a due date.";
+    if (!projectId) next.project = "Choose a project.";
     if (scheduleStart && scheduleEnd && scheduleEnd < scheduleStart)
-      next.schedule = "结束日期不能早于开始日期";
+      next.schedule = "End date must be on or after the start date.";
     setErrors(next);
     if (Object.keys(next).length) {
       requestAnimationFrame(() =>
@@ -104,7 +122,7 @@ function TaskEditor({
         deliverables: current?.deliverables || [],
         comments: current?.comments || [],
       });
-      toast.success(task ? "任务已更新" : "新的小目标已添加");
+      toast.success(task ? "Task updated." : "Task created.");
       close();
     } catch (e) {
       toast.error((e as Error).message);
@@ -123,9 +141,9 @@ function TaskEditor({
         <Dialog open={confirmDiscard} onOpenChange={setConfirmDiscard}>
           <DialogContent showCloseButton={false}>
             <DialogHeader>
-              <DialogTitle>还有未保存的内容</DialogTitle>
+              <DialogTitle>Unsaved Changes</DialogTitle>
               <DialogDescription>
-                可以继续编辑，或放弃本次输入后关闭任务。
+                Closing will discard your changes.
               </DialogDescription>
             </DialogHeader>
 
@@ -134,10 +152,10 @@ function TaskEditor({
                 className="primary-button"
                 onClick={() => setConfirmDiscard(false)}
               >
-                继续编辑
+                Keep Editing
               </button>
               <button className="secondary-button" onClick={close}>
-                放弃输入并关闭
+                Discard Changes
               </button>
             </div>
           </DialogContent>
@@ -145,8 +163,9 @@ function TaskEditor({
         <DialogHeader>
           {!task && <div className="task-dialog-brand"><BrandLogo /></div>}
           <DialogTitle>
-            {task ? `所属项目：${project?.name ?? "未知项目"}` : "添加待办"}
+            {task ? "Task Details" : "New Task"}
           </DialogTitle>
+          {task && <DialogDescription>{project?.name ?? "Unknown Project"}</DialogDescription>}
         </DialogHeader>
         <div
           className="form-body"
@@ -155,7 +174,7 @@ function TaskEditor({
         >
           {!task && ui.space === "personal" ? (
             <label>
-              所属团队项目
+              Project
               <select
                 aria-invalid={!!errors.project}
                 aria-describedby={
@@ -166,7 +185,7 @@ function TaskEditor({
                 required
               >
                 <option value="" disabled>
-                  请选择任务所属项目
+                  Choose a project
                 </option>
                 {data.projects
                   .filter((p) => !p.archived)
@@ -188,12 +207,12 @@ function TaskEditor({
             </label>
           ) : !task ? (
             <p className="form-help">
-              所属项目：{project?.name}
+              Project · {project?.name}
             </p>
           ) : null}
           <div className="form-row">
             <label>
-              日程开始
+              Schedule Start
               <input
                 type="date"
                 value={scheduleStart}
@@ -201,7 +220,7 @@ function TaskEditor({
               />
             </label>
             <label>
-              日程结束
+              Schedule End
               <input
                 type="date"
                 min={scheduleStart}
@@ -224,7 +243,7 @@ function TaskEditor({
             </label>
           </div>
           <label>
-            任务名称
+            Task Name
             <input
               id="task-title"
               name="title"
@@ -233,7 +252,7 @@ function TaskEditor({
               aria-describedby={errors.title ? "task-title-error" : undefined}
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="我们接下来要做什么？"
+              placeholder="Enter a task name"
               maxLength={100}
             />
             {errors.title && (
@@ -243,17 +262,17 @@ function TaskEditor({
             )}
           </label>
           <label>
-            任务说明
+            Description
             <textarea
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="写下目标、要求或参考资料…"
+              placeholder="Add goals, requirements, or references"
               rows={2}
             />
           </label>
           <div className="form-grid">
             <label>
-              负责人
+              Assignee
               <select
                 value={validAssignee}
                 onChange={(e) => setAssignee(e.target.value)}
@@ -261,13 +280,13 @@ function TaskEditor({
                 {members.map((m) => (
                   <option key={m.id} value={m.id}>
                     {m.name}
-                    {m.id === "lin" ? "（我）" : ""}
+                    {m.id === "lin" ? " (you)" : ""}
                   </option>
                 ))}
               </select>
             </label>
             <label>
-              截止日期
+              Due Date
               <input
                 type="date"
                 name="deadline"
@@ -289,14 +308,14 @@ function TaskEditor({
               )}
             </label>
             <label>
-              任务大小
+              Effort
               <select
                 value={weight}
                 onChange={(e) => setWeight(Number(e.target.value) as 1 | 2 | 3)}
               >
-                <option value={1}>Small · 权重 1</option>
-                <option value={2}>Medium · 权重 2</option>
-                <option value={3}>Large · 权重 3</option>
+                <option value={1}>Small · 1</option>
+                <option value={2}>Medium · 2</option>
+                <option value={3}>Large · 3</option>
               </select>
             </label>
           </div>
@@ -312,17 +331,17 @@ function TaskEditor({
                         ? "todo"
                         : "in_progress",
                     );
-                    toast.success("任务状态已更新");
+                    toast.success("Status updated.");
                   } catch (e) {
                     toast.error((e as Error).message);
                   }
                 }}
               >
-                {current?.status === "in_progress" ? "移回待开始" : "开始任务"}
+                {current?.status === "in_progress" ? "Move to To Do" : "Start Task"}
               </button>
             )}
             <button className="primary-button" onClick={save}>
-              保存{task ? "修改" : "任务"}
+              {task ? "Save Changes" : "Create Task"}
             </button>
           </div>
           {task && (
@@ -331,18 +350,18 @@ function TaskEditor({
               <div className="delete-row">
                 {confirmDelete ? (
                   <>
-                    <span>确定删除这项任务？</span>
+                    <span>Delete this task?</span>
                     <button onClick={() => setConfirmDelete(false)}>
-                      取消
+                      Cancel
                     </button>
                     <button
                       className="danger"
                       onClick={() => {
                         try {
                           workspaceService.deleteTask(task.id);
-                          toast.success("任务已删除", {
+                          toast.success("Task deleted.", {
                             action: {
-                              label: "撤销",
+                              label: "Undo",
                               onClick: () => {
                                 try {
                                   workspaceService.saveTask(task);
@@ -358,13 +377,13 @@ function TaskEditor({
                         }
                       }}
                     >
-                      确认删除
+                      Delete Task
                     </button>
                   </>
                 ) : (
                   <button onClick={() => setConfirmDelete(true)}>
                     <Trash size={15} />
-                    删除任务
+                    Delete Task
                   </button>
                 )}
               </div>

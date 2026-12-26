@@ -137,9 +137,9 @@ class SceneBoundary extends Component<
   render() {
     return this.state.failed ? (
       <div className="cabin-error">
-        <h2>场景暂时没有载入</h2>
-        <p>请刷新页面，或在支持 WebGL 的浏览器中打开。</p>
-        <button onClick={() => location.reload()}>重新载入</button>
+        <h2>Couldn't load the scene</h2>
+        <p>Reload this page or open it in a browser that supports WebGL.</p>
+        <button onClick={() => location.reload()}>Reload</button>
       </div>
     ) : (
       this.props.children
@@ -196,17 +196,17 @@ export default function CabinPreview() {
           <BrandLogo />
         </a>
         <span className="cabin-edition">
-          场景工坊 <i /> 03
+          Scene Workshop <i /> 03
         </span>
       </header>
       <div className="cabin-layout">
-        <section className="cabin-stage" aria-label="秋日树屋三维预览">
+        <section className="cabin-stage" aria-label="3D autumn treehouse preview">
           <div className="cabin-title">
             <span className="cabin-eyebrow">A LITTLE HOME IN THE WOODS</span>
             <h1>
-              住进秋天里<span>。</span>
+              Autumn Treehouse
             </h1>
-            <p>一棵树，一段木梯，一起建起的林间小屋。</p>
+            <p>Preview the forest, staircase, treehouse, and woodland details.</p>
           </div>
           <SceneBoundary>
             <Canvas
@@ -265,18 +265,18 @@ export default function CabinPreview() {
             <span>
               <span className="cabin-status-dot" />{" "}
               {completed === 4
-                ? "秋日小屋已落成"
-                : `正在生长 · ${completed} / 4 模块完成`}
+                ? "Treehouse complete"
+                : `Completed ${completed} / 4 modules`}
             </span>
-            <span>拖动环绕 · 滚轮缩放</span>
+            <span>Drag to orbit · Scroll to zoom</span>
           </div>
-          <div className="cabin-viewbar" role="group" aria-label="观察视角">
+          <div className="cabin-viewbar" role="group" aria-label="Camera views">
             {(
               [
-                ["default", "默认"],
-                ["front", "正面"],
-                ["side", "侧面"],
-                ["back", "背面"],
+                ["default", "Default"],
+                ["front", "Front"],
+                ["side", "Side"],
+                ["back", "Back"],
               ] as const
             ).map(([key, label]) => (
               <button
@@ -288,14 +288,14 @@ export default function CabinPreview() {
               </button>
             ))}
             <span className="cabin-divider" />
-            <button onClick={() => selectView("default")} title="恢复默认视角">
-              ↺ 复位
+            <button onClick={() => selectView("default")} title="Reset view">
+              ↺ Reset
             </button>
           </div>
         </section>
         <aside
           className={`cabin-panel ${panel ? "" : "is-collapsed"}`}
-          aria-label="建设节点验收"
+          aria-label="Build milestones"
         >
           <button
             className="cabin-panel-heading"
@@ -304,29 +304,29 @@ export default function CabinPreview() {
           >
             <span>
               <small>BUILD THE LITTLE WORLD</small>
-              <strong>让小屋慢慢成形</strong>
+              <strong>Build Progress</strong>
             </span>
             <span className="cabin-fold">{panel ? "−" : "+"}</span>
           </button>
           {panel && (
             <div className="cabin-panel-content">
               <p className="cabin-panel-intro">
-                沿着四条建设路径，看看每一个阶段留下的变化。
+                Choose a stage for each module.
               </p>
               <div className="cabin-presets">
                 <button onClick={() => setProgress({ ...EMPTY_CABIN })}>
-                  从空地开始
+                  Reset Progress
                 </button>
                 <button onClick={() => setProgress({ ...FULL_CABIN })}>
-                  完整小屋
+                  Preview Completed Scene
                 </button>
                 <button
-                  title="木梯与细节先完成，森林和房屋尚未开工"
+                  title="Complete the stairs and details before starting the forest and house"
                   onClick={() =>
                     setProgress({ forest: 0, house: 0, stairs: 1, details: 1 })
                   }
                 >
-                  查看等待状态
+                  Preview locked stages
                 </button>
               </div>
               {CABIN_MODULES.map((key, index) => {
@@ -346,7 +346,7 @@ export default function CabinPreview() {
                     </div>
                     <input
                       id={`cabin-${key}`}
-                      aria-label={`${copy.name}进度`}
+                      aria-label={`${copy.name} progress`}
                       type="range"
                       min="0"
                       max="1"
@@ -396,17 +396,17 @@ export default function CabinPreview() {
               })}
               <div className="cabin-motion">
                 <div>
-                  <strong>森林动态</strong>
+                  <strong>Forest Motion</strong>
                   <p>
                     {reduced
-                      ? "已跟随系统关闭动态效果"
-                      : "拖动树梢回弹，松鼠跑跳，小鸟飞行"}
+                      ? "Reduced motion enabled"
+                      : "Interactive treetops, squirrels, and birds"}
                   </p>
                 </div>
                 <button
                   className="cabin-switch"
                   role="switch"
-                  aria-label="森林动态"
+                  aria-label="Forest Motion"
                   aria-checked={motion && !reduced}
                   disabled={reduced}
                   onClick={() => setMotion((v) => !v)}
@@ -414,7 +414,7 @@ export default function CabinPreview() {
                   <i />
                 </button>
               </div>
-              <p className="cabin-note">独立组件预览 · 建设节点仅用于验收</p>
+              <p className="cabin-note">Standalone preview · Milestones are for testing</p>
             </div>
           )}
         </aside>

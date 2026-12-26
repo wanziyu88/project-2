@@ -2,13 +2,14 @@ import type { MutableRefObject } from "react";
 import type { ProximityValues } from "./ForestProximity";
 import { useEffect, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
-import { OrthographicCamera, Plane, Raycaster, Vector2, Vector3 } from "three";
+import { MathUtils, OrthographicCamera, Plane, Raycaster, Vector2, Vector3, type Group } from "three";
 import {
   plotCenter,
   type ForestBounds,
   type ForestMemory,
 } from "./forestState";
-import { plotModelBounds } from "./forestAssets";
+import { plotModelBounds, plotTreeBounds } from "./forestAssets";
+import { MAP_HEIGHT } from "./forestMapLayout";
 import {
   copyPose,
   interpolatePose,
@@ -26,6 +27,8 @@ export type CameraCommand = {
   type: "home" | "focus";
   point?: [number, number];
 };
+export type ForestTreeHover = { id: string; x: number; y: number };
+export type ForestPetInteraction = { body: Group; react: () => void };
 export const INITIAL_VIEW: ForestView = {
   ...overviewPose([0.5, 0.5]),
   origin: [0, 0],
@@ -42,6 +45,10 @@ export function ForestCamera({
   onView,
   onSelect,
   onHover,
+  onTreeHover,
+  petInteraction,
+  onPetInteraction,
+  wheelZoom = false,
   motion = true,
 }: {
   proximityValues?: MutableRefObject<ProximityValues>;
@@ -52,6 +59,10 @@ export function ForestCamera({
   onView: (v: ForestView) => void;
   onSelect: (id: string | null, anchor?: [number, number]) => void;
   onHover: (id: string | null) => void;
+  onTreeHover?: (hover: ForestTreeHover | null) => void;
+  petInteraction?: MutableRefObject<ForestPetInteraction | null>;
+  onPetInteraction?: () => void;
+  wheelZoom?: boolean;
   motion?: boolean;
 }) {
   const { camera: raw, gl, size, invalidate } = useThree(),
@@ -73,10 +84,13 @@ export function ForestCamera({
     onView,
     onSelect,
     onHover,
+    onTreeHover,
+    onPetInteraction,
+    wheelZoom,
     motion,
     home,
   });
-  live.current = { visible, selected, onView, onSelect, onHover, motion, home };
+  live.current = { visible, selected, onView, onSelect, onHover, onTreeHover, onPetInteraction, wheelZoom, motion, home };
   const publish = useRef<() => void>(() => {}),
     lastEmit = useRef(0);
   function begin(target: ForestPose, end: ForestView["mode"]) {
@@ -169,7 +183,7 @@ export function ForestCamera({
       normal = overviewPose(live.current.home, narrow);
     if (snapshot.current) snapshot.current.width = normal.width;
     else pose.current.width = normal.width;
-    const coords = (e: PointerEvent) => {
+    const coords = (e: MouseEvent) => {
       const r = canvas.getBoundingClientRect();
       return { x: e.clientX - r.left, y: e.clientY - r.top };
     };
@@ -180,7 +194,17 @@ export function ForestCamera({
     let moved = false,
       multi = false,
       lastHover = 0;
-    function hit(x: number, y: number) {
+    let pressedPet: ForestPetInteraction | null = null;
+    function hitPet(x: number, y: number) {
+      const pet = petInteraction?.current;
+      if (mode.current !== "overview" || !pet?.body.parent?.visible) return null;
+      ray.setFromCamera(
+        new Vector2((x / size.width) * 2 - 1, 1 - (y / size.height) * 2),
+        camera,
+      );
+      return ray.intersectObject(pet.body, true).length ? pet : null;
+    }
+    function hit(x: number, y: number, treeOnly = false) {
       ray.setFromCamera(
         new Vector2((x / size.width) * 2 - 1, 1 - (y / size.height) * 2),
         camera,
@@ -189,12 +213,14 @@ export function ForestCamera({
         id: string | null = null;
       for (const r of live.current.visible) {
         const [cx, cz] = plotCenter(r);
-        const b = plotModelBounds(r).clone();
+        const bounds = treeOnly ? plotTreeBounds(r) : plotModelBounds(r);
+        if (bounds.isEmpty()) continue;
+        const b = bounds.clone();
         const scale = proximityValues?.current.get(r.id)?.scale ?? 1;
         b.min.multiplyScalar(scale);
         b.max.multiplyScalar(scale);
         b.translate(
-          new Vector3(cx - origin.current[0], 0, cz - origin.current[1]),
+          new Vector3(cx - origin.current[0], treeOnly ? MAP_HEIGHT * (1 - scale) : 0, cz - origin.current[1]),
         );
         const pt = ray.ray.intersectBox(b, new Vector3());
         if (pt) {
@@ -209,10 +235,12 @@ export function ForestCamera({
     }
     function down(e: PointerEvent) {
       if (e.pointerType === "mouse" && e.button !== 0) return;
+      live.current.onTreeHover?.(null);
       const p = coords(e);
       canvas.setPointerCapture(e.pointerId);
       pointers.set(e.pointerId, { ...p, startX: p.x, startY: p.y });
       if (pointers.size === 1) {
+        pressedPet = hitPet(p.x, p.y);
         moved = false;
         multi = false;
       } else multi = true;
@@ -226,7 +254,11 @@ export function ForestCamera({
         if (performance.now() - lastHover > 65) {
           const id = hit(p.x, p.y);
           live.current.onHover(id);
-          canvas.style.cursor = id ? "pointer" : "grab";
+          if (live.current.onTreeHover && mode.current === "overview" && e.pointerType === "mouse") {
+            const tree = hit(p.x, p.y, true);
+            live.current.onTreeHover(tree ? { id: tree, x: p.x, y: p.y } : null);
+          }
+          canvas.style.cursor = id || hitPet(p.x, p.y) ? "pointer" : "grab";
           lastHover = performance.now();
         }
         return;
@@ -248,24 +280,34 @@ export function ForestCamera({
       pointers.delete(e.pointerId);
       if (existed && !moved && !multi && e.type === "pointerup") {
         const p = coords(e);
-        const picked = hit(p.x, p.y);
-        const hint = canvas.closest(".forest-preview")?.querySelector<HTMLButtonElement>(".forest-hint-text");
-        const rect = hint?.getBoundingClientRect();
-        if (!picked && rect && e.clientX >= rect.left && e.clientX <= rect.right && e.clientY >= rect.top && e.clientY <= rect.bottom) hint?.click();
-        else live.current.onSelect(picked, [p.x, p.y]);
+        if (pressedPet && pressedPet === petInteraction?.current && pressedPet.body.parent?.visible) {
+          pressedPet.react();
+          live.current.onPetInteraction?.();
+        } else {
+          const picked = hit(p.x, p.y);
+          const hint = canvas.closest(".forest-preview")?.querySelector<HTMLButtonElement>(".forest-hint-text");
+          const rect = hint?.getBoundingClientRect();
+          if (!picked && rect && e.clientX >= rect.left && e.clientX <= rect.right && e.clientY >= rect.top && e.clientY <= rect.bottom) hint?.click();
+          else live.current.onSelect(picked, [p.x, p.y]);
+        }
       }
       if (canvas.hasPointerCapture(e.pointerId))
         canvas.releasePointerCapture(e.pointerId);
-      if (!pointers.size) canvas.style.cursor = "grab";
+      if (!pointers.size) {
+        canvas.style.cursor = "grab";
+        pressedPet = null;
+      }
     }
     function leave() {
       if (!pointers.size) live.current.onHover(null);
+      live.current.onTreeHover?.(null);
     }
     function cancel() {
       pointers.clear();
       moved = true;
       multi = true;
       live.current.onHover(null);
+      live.current.onTreeHover?.(null);
       if (transition.current) {
         pose.current = copyPose(transition.current.to);
         mode.current = transition.current.end;
@@ -273,8 +315,31 @@ export function ForestCamera({
         update();
       }
     }
+    function zoom(factor: number, x: number, y: number) {
+      if (!live.current.wheelZoom || mode.current !== "overview" || pointers.size) return;
+      const p = pose.current;
+      const baseWidth = overviewPose(live.current.home, narrow).width;
+      const width = MathUtils.clamp(p.width * factor, baseWidth * .45, baseWidth * 1.8);
+      if (width === p.width) return;
+      const anchor = ground(x, y);
+      if (anchor) {
+        const shift = 1 - width / p.width;
+        p.center[0] += (anchor.x + origin.current[0] - p.center[0]) * shift;
+        p.center[1] += (anchor.z + origin.current[1] - p.center[1]) * shift;
+      }
+      p.width = width;
+      live.current.onHover(null);
+      live.current.onTreeHover?.(null);
+      canvas.style.cursor = "grab";
+      update();
+    }
     function wheel(e: WheelEvent) {
+      if (e.ctrlKey || e.metaKey) return;
       e.preventDefault();
+      const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? size.height : 1;
+      const delta = MathUtils.clamp(e.deltaY * unit, -160, 160);
+      const { x, y } = coords(e);
+      zoom(Math.exp(delta * .002), x, y);
     }
     function key(e: KeyboardEvent) {
       if (e.key === "Home") {
@@ -288,6 +353,7 @@ export function ForestCamera({
         return;
       }
       if (["+", "=", "-"].includes(e.key)) {
+        zoom(e.key === "-" ? 1.15 : 1 / 1.15, size.width / 2, size.height / 2);
         e.preventDefault();
         return;
       }
@@ -307,7 +373,9 @@ export function ForestCamera({
     canvas.tabIndex = 0;
     canvas.setAttribute(
       "aria-label",
-      "森林画布，拖动平移，点击地块查看；键盘方向键平移，Home 回到起点",
+      wheelZoom
+        ? "Forest scene. Drag or use the arrow keys to pan. Scroll or press plus or minus to zoom. Select a plot for details. Press Home to reset."
+        : "Forest scene. Drag or use the arrow keys to pan. Select a plot for details. Press Home to reset.",
     );
     canvas.addEventListener("pointerdown", down);
     canvas.addEventListener("pointermove", move);
@@ -328,7 +396,7 @@ export function ForestCamera({
       canvas.removeEventListener("keydown", key);
       window.removeEventListener("blur", cancel);
     };
-  }, [camera, gl, size.width, size.height, invalidate]);
+  }, [camera, gl, size.width, size.height, invalidate, wheelZoom, petInteraction]);
   useEffect(() => {
     if (selected) {
       if (!snapshot.current) snapshot.current = copyPose(pose.current);
@@ -343,7 +411,7 @@ export function ForestCamera({
         : size.height - 150;
       const span = box.max.x - box.min.x + (box.max.z - box.min.z);
       const width = Math.max(
-        normal.width / 1.5,
+        (wheelZoom ? overviewPose(home, narrow).width : normal.width) / 1.5,
         ((height + 0.35) * size.width) / availableH,
         ((span + 0.3) * size.width) / Math.max(160, availableW),
       );

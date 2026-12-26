@@ -3,6 +3,7 @@ import {
   syncConstruction,
 } from "@/utils/syncConstruction";
 import { syncPersonalForest } from "@/utils/personalForest";
+import { forestMemoryRevision } from "@/scene/forest/forestMemoryRevisions";
 import type { ForestMemory } from "@/scene/forest/forestState";
 import {
   advanceBoxHouse,
@@ -15,6 +16,7 @@ import {
   NODES as BOX_NODES,
 } from "@/scene/boxhouse/boxHouseConfig";
 import { useSyncExternalStore } from "react";
+import { englishWorkspace } from "./englishWorkspace";
 import type {
   Workspace,
   Task,
@@ -27,8 +29,8 @@ import { migrateCalendar } from "./calendarMigration";
 import { assignCalendarColors } from "@/utils/calendarColors";
 import { createSeed } from "./seed";
 import { progressOf } from "@/utils/progress";
-import { sceneConfig } from "@/scene/sceneConfig";
-import { emptyCare, localDay, presets, shapes, threadKey } from "@/utils/companionConfig";
+import { sceneConfig, sceneTeamSize } from "@/scene/sceneConfig";
+import { emptyCare, feedingCost, localDay, onlineGoalSeconds, presets, shapes, threadKey } from "@/utils/companionConfig";
 import { companionOf } from "@/utils/companion";
 import { personalProgress } from "@/utils/personalProgress";
 import {
@@ -49,10 +51,16 @@ import { CABIN_COPY, CABIN_NODES } from "@/scene/cabin/cabinState";
 import {
   ensureScenePresets,
   refreshDemoNames,
+  legacyDemoProjectName,
+  hasLegacyDemoProject,
+  presetBackupKey,
+  schedulePreviouslyUndatedPresetTasks,
+  upgradeDemoProjects,
   hasAllScenePresets,
   WORKSPACE_REVISION,
 } from "./scenePresets";
 const KEY = "gridtogether-demo-v1";
+const dateValidationProjectId = "462930ca-a2b4-423d-b85e-605f54eb508d";
 const listeners = new Set<() => void>();
 let loadWarning = "";
 function load(): Workspace {
@@ -66,12 +74,16 @@ function load(): Workspace {
         Array.isArray(value.projects) &&
         value.members?.length
       ) {
+        const dateValidationProject = value.projects.find(
+          (project: Project) => project.id === dateValidationProjectId && !project.archived,
+        );
+        if (dateValidationProject) dateValidationProject.archived = true;
         if (!value.schemaRevision) {
           try {
             localStorage.setItem("gridtogether-before-immersive", raw);
           } catch {
             loadWarning =
-              "旧数据已保留并载入，但浏览器空间不足，无法另存迁移备份。请先导出本地数据。";
+              "Existing data loaded, but browser storage is too low for a backup. Export your data first.";
           }
         }
         for (const project of value.projects.filter(
@@ -89,10 +101,11 @@ function load(): Workspace {
             if (!localStorage.getItem("gridtogether-before-personal-forest"))
               localStorage.setItem("gridtogether-before-personal-forest", raw);
           } catch {
-            loadWarning = "森林迁移备份暂时无法保存，请先导出本地数据。";
+            loadWarning = "Couldn't back up the forest. Export your local data first.";
           }
         }
         const migration =
+          Boolean(dateValidationProject) ||
           value.projects.some((p: Project) => !p.calendarColor) ||
           value.sceneProgressRevision !== 1 ||
           value.calendarRevision !== 2 ||
@@ -136,7 +149,7 @@ function load(): Workspace {
             localStorage.setItem("gridtogether-before-personal-city", raw);
           } catch {
             loadWarning =
-              "旧数据已载入，但无法另存迁移备份。请先导出本地数据。";
+              "Existing data loaded, but the backup couldn't be saved. Export your local data first.";
           }
         }
         if (migration) {
@@ -145,7 +158,7 @@ function load(): Workspace {
               localStorage.setItem("gridtogether-before-yefeng-isle", raw);
           } catch {
             loadWarning =
-              "旧数据已载入，但无法另存椰风屿升级备份。请先导出本地数据。";
+              "Couldn't back up Palm Isle. Export your local data first.";
           }
         }
         if (
@@ -157,7 +170,7 @@ function load(): Workspace {
               localStorage.setItem("gridtogether-before-fangcun", raw);
           } catch {
             loadWarning =
-              "原数据已载入，但无法保存方寸之间升级备份，请导出本地数据。";
+              "Couldn't back up Pocket House. Export your local data first.";
           }
         }
         if (
@@ -171,7 +184,7 @@ function load(): Workspace {
               localStorage.setItem("gridtogether-before-fengmian-valley", raw);
           } catch {
             loadWarning =
-              "原数据已载入，但无法保存枫眠谷升级备份，请导出本地数据。";
+              "Couldn't back up Maple Hollow. Export your local data first.";
           }
         }
         if (!hasAllScenePresets(value)) {
@@ -180,14 +193,14 @@ function load(): Workspace {
               localStorage.setItem("gridtogether-before-scene-presets", raw);
           } catch {
             loadWarning =
-              "原数据已载入，但无法保存体验项目补齐前的备份，请导出本地数据。";
+              "Couldn't back up the workspace before restoring demo projects. Export your local data first.";
           }
         }
         if (value.calendarRevision !== 2) {
           try {
             localStorage.setItem("gridtogether-before-calendar", raw);
           } catch {
-            loadWarning = "日历升级备份未能保存，原存档已保留。";
+            loadWarning = "Couldn't back up the calendar. Your existing data is intact.";
           }
         }
         if (value.sceneProgressRevision !== 1) {
@@ -197,16 +210,25 @@ function load(): Workspace {
               raw,
             );
           } catch {
-            loadWarning = "场景进度修复备份暂未保存，原数据仍可使用。";
+            loadWarning = "Couldn't back up scene progress. Your existing data is intact.";
           }
         }
-        const normalized = normalize(value);
+        let upgradeRoster = true;
+        if ((value.schemaRevision ?? 0) < WORKSPACE_REVISION && hasLegacyDemoProject(value)) {
+          try {
+            if (!localStorage.getItem(presetBackupKey)) localStorage.setItem(presetBackupKey, raw);
+          } catch {
+            upgradeRoster = false;
+            loadWarning = "Couldn't back up the project presets. Your existing tasks are intact.";
+          }
+        }
+        const normalized = normalize(value, upgradeRoster);
         if (migration) {
           try {
             localStorage.setItem(KEY, JSON.stringify(normalized));
           } catch {
             loadWarning =
-              "原有数据已载入，本次升级暂未保存。请释放浏览器空间后重试。";
+              "Upgrade not saved. Free up browser storage and try again.";
           }
         }
         return normalized;
@@ -214,7 +236,7 @@ function load(): Workspace {
       throw Error("invalid");
     }
   } catch {
-    loadWarning = "上次的本地数据无法读取，已载入示例。新的操作会重新保存。";
+    loadWarning = "Couldn't read local data. The workspace is showing a demo.";
   }
   const initial = normalize(createSeed());
   if (!loadWarning) {
@@ -222,12 +244,12 @@ function load(): Workspace {
       localStorage.setItem(KEY, JSON.stringify(initial));
     } catch {
       loadWarning =
-        "三个体验项目已载入，但浏览器暂时无法保存，新操作前请检查存储空间。";
+        "Demo projects loaded. Check browser storage before making changes.";
     }
   }
   return initial;
 }
-function normalize(value: Workspace) {
+function normalize(value: Workspace, upgradeRoster = true) {
   if ((value.schemaRevision ?? 0) < 10) {
     for (const pet of Object.values(value.companions ?? {})) {
       const legacyShape: string | undefined = pet.shape;
@@ -276,7 +298,7 @@ function normalize(value: Workspace) {
     const validOwners = hasValidIslandConstruction(project, value.members);
     if (saved && !validOwners)
       loadWarning =
-        "椰风屿的建设归属存在缺失或重复，已保留有效归属并补齐，请在场景与进度中核对。";
+        "Missing or duplicate Palm Isle assignments were repaired. Review Scene & Progress.";
     project.islandConstruction = createIslandConstruction(
       project,
       value.tasks,
@@ -290,7 +312,7 @@ function normalize(value: Workspace) {
     value.projects.some((p) => p.sceneTemplate === "pond") &&
     !loadWarning
   )
-    loadWarning = "场景已升级为椰风屿，按成员现有成果生成建设状态。";
+    loadWarning = "Palm Isle is now up to date with team deliverables.";
   for (const project of value.projects.filter((p: Project) => !p.archived))
     if (project.sceneTemplate === "dollhouse")
       migrateBoxHouse(project, value.tasks, value.members);
@@ -299,6 +321,9 @@ function normalize(value: Workspace) {
       migrateCabin(project, value.tasks, value.members);
   ensureScenePresets(value);
   refreshDemoNames(value);
+  if (upgradeRoster && (value.schemaRevision ?? 0) < 13)
+    upgradeDemoProjects(value);
+  if (value.schemaRevision === 13) schedulePreviouslyUndatedPresetTasks(value);
   for (const member of value.members) {
     const pet = value.companions[member.id];
     if (!shapes.some(([id]) => id === pet.shape))
@@ -320,11 +345,15 @@ function normalize(value: Workspace) {
   migrateCalendar(value);
   assignCalendarColors(value.projects);
   migrateConstruction(value);
-  value.schemaRevision = WORKSPACE_REVISION;
+  if (upgradeRoster) value.schemaRevision = WORKSPACE_REVISION;
   syncPersonalForest(value);
+  for (const record of value.forestMemories?.lin ?? []) {
+    const revision = forestMemoryRevision(record.taskId, record.taskTitle);
+    if (revision) record.taskTitle = revision[1];
+  }
   return value;
 }
-function careFor(next: Workspace) {
+function careFor(next: Workspace): NonNullable<Workspace["petCare"]> {
   const care = (next.petCare ??= emptyCare());
   const day = localDay();
   if (day > care.day) Object.assign(care, { day, seconds: 0, pets: 0, feeds: 0 });
@@ -332,6 +361,19 @@ function careFor(next: Workspace) {
 }
 
 let data = load();
+function pointsSnapshot(): Workspace {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) {
+      const saved = JSON.parse(raw) as Workspace;
+      if (saved.version === 1 && saved.schemaRevision === data.schemaRevision &&
+          Array.isArray(saved.projects) && Array.isArray(saved.tasks)) return saved;
+    }
+  } catch {
+    // Use the recovered workspace already loaded in memory.
+  }
+  return structuredClone(data);
+}
 if (typeof window !== "undefined") window.addEventListener("storage", (event) => {
   if (event.key !== KEY || !event.newValue) return;
   try {
@@ -350,7 +392,7 @@ function commit(next: Workspace, sync = true) {
   try {
     localStorage.setItem(KEY, JSON.stringify(next));
   } catch {
-    throw Error("浏览器存储空间不足，未保存这次更改。请先导出数据。");
+    throw Error("Browser storage is full. Changes weren't saved. Export your data first.");
   }
   data = next;
   listeners.forEach((fn) => fn());
@@ -372,13 +414,13 @@ function activity(
 function finishTask(next: Workspace, task: Task) {
   task.completedAt ??= new Date().toISOString();
   const project = next.projects.find((p) => p.id === task.projectId)!;
-  if (!validCompletion(task)) throw Error("请先提交有效成果，再完成任务。");
+  if (!validCompletion(task)) throw Error("Submit a valid deliverable before completing the task.");
   if (next.rewardedTaskIds!.includes(task.id)) {
     activity(
       next,
       task.projectId,
       task.assigneeId,
-      `确认完成了「${task.title}」`,
+      `确认完成「${task.title}」`,
     );
     return;
   }
@@ -387,7 +429,7 @@ function finishTask(next: Workspace, task: Task) {
     next,
     task.projectId,
     task.assigneeId,
-    `提交成果并完成了「${task.title}」`,
+    `提交成果并完成「${task.title}」`,
   );
   const before = project.sceneStage;
   const after = progressOf(
@@ -414,7 +456,7 @@ function finishTask(next: Workspace, task: Task) {
         next,
         project.id,
         task.assigneeId,
-        `一起解锁了：${module.name} · ${module.stages[index]}`,
+        `解锁阶段 · ${module.name} · ${module.stages[index]}`,
       );
     }
   } else if (project.sceneTemplate === "dollhouse") {
@@ -427,7 +469,7 @@ function finishTask(next: Workspace, task: Task) {
         next,
         project.id,
         task.assigneeId,
-        `一起解锁了：${module.name} · ${module.stages[index]}`,
+        `解锁阶段 · ${module.name} · ${module.stages[index]}`,
       );
     }
   } else if (project.sceneTemplate === "treehouse") {
@@ -439,7 +481,7 @@ function finishTask(next: Workspace, task: Task) {
         next,
         project.id,
         task.assigneeId,
-        `一起解锁了：${CABIN_COPY[id].name} · ${CABIN_COPY[id].states[index]}`,
+        `解锁阶段 · ${CABIN_COPY[id].name} · ${CABIN_COPY[id].states[index]}`,
       );
     }
   } else if (after.stage > before) {
@@ -447,17 +489,28 @@ function finishTask(next: Workspace, task: Task) {
       next,
       project.id,
       task.assigneeId,
-      `一起解锁了：${sceneConfig[project.sceneTemplate || "treehouse"].stages[after.stage]}`,
+      `解锁阶段 · ${sceneConfig[project.sceneTemplate || "treehouse"].stages[after.stage]}`,
     );
   }
 }
+const englishSnapshots = new WeakMap<Workspace, Workspace>();
+
+function displaySnapshot() {
+  let snapshot = englishSnapshots.get(data);
+  if (!snapshot) {
+    snapshot = englishWorkspace(data);
+    englishSnapshots.set(data, snapshot);
+  }
+  return snapshot;
+}
+
 export function useWorkspace() {
   return useSyncExternalStore(
     (fn) => {
       listeners.add(fn);
       return () => listeners.delete(fn);
     },
-    () => data,
+    displaySnapshot,
   );
 }
 export const workspaceService = {
@@ -472,7 +525,7 @@ export const workspaceService = {
           r.id !== before[i].id || ![1, 2, 3, 4, 5].includes(r.impact ?? 3),
       )
     )
-      throw Error("森林记录无效。");
+      throw Error("This forest record is invalid.");
     const next = structuredClone(data);
     next.forestMemories!.lin = before.map((r, i) => ({
       ...r,
@@ -486,12 +539,12 @@ export const workspaceService = {
       task.scheduleEnd &&
       task.scheduleEnd < task.scheduleStart
     )
-      throw Error("日程结束不能早于开始日期");
+      throw Error("End date must be on or after the start date.");
     const next = structuredClone(data);
     if (!next.projects.some((p) => p.id === task.projectId))
-      throw Error("请选择任务所属项目。");
+      throw Error("Choose a project for the task.");
     if (!next.members.some((m) => m.id === task.assigneeId))
-      throw Error("请选择有效的负责人。");
+      throw Error("Choose a valid assignee.");
     const project = next.projects.find((p) => p.id === task.projectId)!;
     if (
       !projectMembers(project, next.members).some(
@@ -499,13 +552,15 @@ export const workspaceService = {
       )
     )
       throw Error(
-        project.sceneTemplate === "treehouse"
-          ? "请选择枫眠谷的四位建设伙伴之一。"
-          : "请选择方寸之间的三位建设伙伴之一。",
+        project.membership
+          ? "Choose a member who has joined the project."
+          : project.sceneTemplate === "treehouse"
+          ? "Choose one of the four Maple Hollow members."
+          : "Choose one of the three Pocket House members.",
       );
     const idx = next.tasks.findIndex((t) => t.id === task.id);
     if (task.status === "done" && !task.deliverables.length)
-      throw Error("请先提交成果，再完成任务。");
+      throw Error("Submit a deliverable before completing the task.");
     const newlyDone =
       task.status === "done" && (idx < 0 || next.tasks[idx].status !== "done");
     if (idx < 0) {
@@ -514,7 +569,7 @@ export const workspaceService = {
         next,
         task.projectId,
         task.assigneeId,
-        `创建了「${task.title}」`,
+        `创建任务「${task.title}」`,
       );
     } else next.tasks[idx] = task;
     if (newlyDone) finishTask(next, task);
@@ -524,7 +579,7 @@ export const workspaceService = {
     const next = structuredClone(data);
     const t = next.tasks.find((t) => t.id === id)!;
     if (status === "done" && !t.deliverables.length)
-      throw Error("完成任务需要先提交成果。");
+      throw Error("Submit a deliverable before completing the task.");
     const newlyDone = status === "done" && t.status !== "done";
     t.status = status;
     if (newlyDone) finishTask(next, t);
@@ -533,20 +588,20 @@ export const workspaceService = {
         next,
         t.projectId,
         t.assigneeId,
-        `${status === "in_progress" ? "开始了" : "更新了"}「${t.title}」`,
+        `${status === "in_progress" ? "开始任务" : "更新任务"}「${t.title}」`,
       );
     commit(next);
   },
   completeTask(id: string, deliverable: Deliverable) {
     const next = structuredClone(data);
     const t = next.tasks.find((t) => t.id === id)!;
-    if (t.status === "done") throw Error("这项任务已经完成，请勿重复提交。");
-    if (!deliverable.content.trim()) throw Error("成果内容不能为空。");
+    if (t.status === "done") throw Error("This task is already complete.");
+    if (!deliverable.content.trim()) throw Error("Enter a deliverable.");
     if (
       deliverable.type === "link" &&
       !/^https?:\/\//i.test(deliverable.content)
     )
-      throw Error("成果链接必须以 http 或 https 开头。");
+      throw Error("The deliverable URL must start with http:// or https://.");
     t.deliverables.push(deliverable);
     t.status = "done";
     finishTask(next, t);
@@ -556,7 +611,7 @@ export const workspaceService = {
     const next = structuredClone(data);
     const t = next.tasks.find((t) => t.id === id)!;
     next.tasks = next.tasks.filter((t) => t.id !== id);
-    activity(next, t.projectId, t.assigneeId, `删除了「${t.title}」`);
+    activity(next, t.projectId, t.assigneeId, `删除任务「${t.title}」`);
     commit(next);
   },
   addComment(id: string, text: string) {
@@ -566,25 +621,73 @@ export const workspaceService = {
       .comments.push({ id: crypto.randomUUID(), text, author: "林小满" });
     commit(next);
   },
-  createProject(project: Project) {
+  createProject(project: Project, invitedMemberIds?: string[]) {
     const next = structuredClone(data);
     const created: Project = {
       ...project,
       sceneTemplate: project.sceneTemplate || "treehouse",
     };
+    let participants = next.members;
+    if (invitedMemberIds) {
+      const creatorId = "lin";
+      const ids = [...new Set(invitedMemberIds)];
+      const teamSize = sceneTeamSize[created.sceneTemplate!];
+      if (ids.length !== teamSize - 1 ||
+          ids.some(id => id === creatorId || !next.members.some(member => member.id === id))) {
+        throw Error(`This scene requires ${teamSize} people. Select ${teamSize - 1} teammates.`);
+      }
+      const owner = next.members.find(member => member.id === creatorId);
+      if (!owner) throw Error("Your account couldn't be found.");
+      created.membership = {
+        creatorId,
+        invitations: ids.map(memberId => ({ id: crypto.randomUUID(), memberId })),
+      };
+      participants = [owner, ...ids.map(id => next.members.find(member => member.id === id)!)];
+    }
     if (created.sceneTemplate === "pond")
       created.islandConstruction = createIslandConstruction(
         created,
         [],
-        next.members,
+        participants,
       );
     if (created.sceneTemplate === "dollhouse")
-      migrateBoxHouse(created, [], next.members);
+      migrateBoxHouse(created, [], participants);
     if (created.sceneTemplate === "treehouse")
-      migrateCabin(created, [], next.members);
+      migrateCabin(created, [], participants);
     next.projects.push(created);
-    activity(next, project.id, "lin", `开启了新项目「${project.name}」`);
+    activity(next, project.id, "lin", `创建项目「${project.name}」`);
     commit(next);
+  },
+  acceptProjectInvitation(id: string) {
+    const next = structuredClone(data);
+    const project = next.projects.find(item =>
+      !item.archived && item.membership?.invitations.some(invite => invite.id === id));
+    const invitation = project?.membership?.invitations.find(invite => invite.id === id);
+    if (!project || !invitation || !next.members.some(member => member.id === invitation.memberId)) {
+      throw Error("Invite not found, or the project was archived.");
+    }
+    if (!invitation.acceptedAt) {
+      invitation.acceptedAt = new Date().toISOString();
+      activity(next, project.id, invitation.memberId, "接受邀请并加入团队");
+      commit(next, false);
+    }
+    return { projectId: project.id, memberId: invitation.memberId };
+  },
+  saveMemberFeedback(projectId: string, reviewerId: string, memberId: string, score: number) {
+    const next = structuredClone(data);
+    const project = next.projects.find(item => !item.archived && item.id === projectId);
+    const allowed = project ? projectMembers(project, next.members).map(member => member.id) : [];
+    if (reviewerId === memberId || !allowed.includes(reviewerId) || !allowed.includes(memberId) ||
+        !Number.isInteger(score) || score < 1 || score > 5) {
+      throw Error("Select another teammate and choose a rating from 1 to 5.");
+    }
+    const feedback = (next.memberFeedback ??= []);
+    const existing = feedback.find(item => item.projectId === projectId &&
+      item.reviewerId === reviewerId && item.memberId === memberId);
+    const updatedAt = new Date().toISOString();
+    if (existing) Object.assign(existing, { score, updatedAt });
+    else feedback.push({ projectId, reviewerId, memberId, score, updatedAt });
+    commit(next, false);
   },
   createSceneDemo(template: SceneTemplate) {
     const id = `demo-${template}`;
@@ -600,7 +703,7 @@ export const workspaceService = {
     const created: Project = {
       ...seed.projects[0],
       id,
-      name: `${sceneConfig[template].name} · 体验项目`,
+      name: legacyDemoProjectName(template),
       sceneTemplate: template,
       sceneStage: progressOf(sampleTasks, template).stage,
     };
@@ -616,10 +719,11 @@ export const workspaceService = {
       migrateCabin(created, sampleTasks, next.members);
     next.projects.push(created);
     next.tasks.push(...sampleTasks);
+    upgradeDemoProjects(next, [created]);
     next.rewardedTaskIds!.push(
       ...sampleTasks.filter(validCompletion).map((t) => t.id),
     );
-    activity(next, id, "lin", `开启了${sceneConfig[template].name}体验项目`);
+    activity(next, id, "lin", `创建体验项目「${created.name}」`);
     commit(next);
     return id;
   },
@@ -634,26 +738,26 @@ export const workspaceService = {
           t.deliverables.length,
       )
     )
-      throw Error("完成自己的任务并提交成果后，才能装饰专属场景部分。");
+      throw Error("Complete one assigned task with a deliverable to unlock customization.");
     next.projects.find((p) => p.id === projectId)!.colors[memberId] = color;
-    activity(next, projectId, memberId, "为自己的场景构件换了新颜色");
+    activity(next, projectId, memberId, "更新场景部件颜色");
     commit(next);
   },
   saveCompanion(
     memberId: string,
     changes: Pick<Companion, "name" | "color" | "accessory" | "shape">,
   ) {
-    if (memberId !== "lin") throw Error("只能编辑自己的精灵。");
+    if (memberId !== "lin") throw Error("You can only edit your own companion.");
     if (!changes.name.trim() || changes.name.trim().length > 16)
-      throw Error("昵称需要 1 至 16 个字符。");
-    if (!/^#[a-f0-9]{6}$/i.test(changes.color)) throw Error("请选择有效颜色。");
+      throw Error("Enter a name between 1 and 16 characters.");
+    if (!/^#[a-f0-9]{6}$/i.test(changes.color)) throw Error("Choose a valid color.");
     const next = structuredClone(data);
     const pet = next.companions![memberId];
     if (!["none", "hat", "ears", "halo"].includes(changes.accessory))
-      throw Error("未知配件。");
+      throw Error("That accessory isn't available.");
     if (changes.accessory === "halo" && pet.completedTaskIds.length < 3)
-      throw Error("完成并提交 3 项不同任务的成果后解锁光环。");
-    if (changes.shape && !shapes.some(([id]) => id === changes.shape)) throw Error("未知形态。");
+      throw Error("Complete three different tasks with deliverables to unlock the halo.");
+    if (changes.shape && !shapes.some(([id]) => id === changes.shape)) throw Error("That shape isn't available.");
     Object.assign(pet, { ...changes, shape: changes.shape ?? pet.shape, name: changes.name.trim(), forestAppearanceSet: true });
     commit(next, false);
   },
@@ -667,13 +771,37 @@ export const workspaceService = {
     }
     commit(next, false);
   },
-  feedCompanion() {
-    const next = structuredClone(data);
+  awardDailyLogin() {
+    const next = pointsSnapshot();
     const care = careFor(next);
-    if (care.xp >= 200) throw Error("已满级，点心已保留。");
-    if (care.day !== localDay() || care.feeds >= 2) throw Error("今天的喂食次数已用完。");
-    if (care.food < 1) throw Error("请先兑换点心。");
-    care.food--;
+    const day = localDay();
+    if (care.day !== day || (care.loginDay && care.loginDay >= day)) return;
+    care.loginDay = day;
+    care.points += 10 + care.food * feedingCost;
+    care.food = 0;
+    commit(next, false);
+  },
+  awardForestInteraction() {
+    const next = pointsSnapshot();
+    const care = careFor(next);
+    const day = localDay();
+    if (care.day !== day || (care.forestInteractionDay && care.forestInteractionDay >= day)) return;
+    care.forestInteractionDay = day;
+    care.points += 5;
+    commit(next, false);
+  },
+  feedCompanion(payWithPoints = false) {
+    const next = payWithPoints ? pointsSnapshot() : structuredClone(data);
+    const care = careFor(next);
+    if (care.xp >= 200) throw Error("Maximum level reached. Your treat was saved.");
+    if (care.day !== localDay() || care.feeds >= 2) throw Error("Daily feeding limit reached.");
+    if (payWithPoints) {
+      if (care.points < feedingCost) throw Error("Not enough points.");
+      care.points -= feedingCost;
+    } else {
+      if (care.food < 1) throw Error("Redeem a treat first.");
+      care.food--;
+    }
     care.feeds++;
     care.xp = Math.min(200, care.xp + 5);
     commit(next, false);
@@ -682,30 +810,27 @@ export const workspaceService = {
     const next = structuredClone(data);
     const care = careFor(next);
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > 5 || care.points < quantity * 10)
-      throw Error("积分不足或兑换数量无效。");
+      throw Error("Check the quantity and your points balance.");
     care.points -= quantity * 10;
     care.food += quantity;
     commit(next, false);
   },
   addPetTime(seconds: number) {
     if (!Number.isFinite(seconds)) return;
-    // The timer holds a cross-tab lock; use the latest saved balance inside it.
-    const raw = localStorage.getItem(KEY);
-    const next = raw ? JSON.parse(raw) as Workspace : structuredClone(data);
+    const next = pointsSnapshot();
     const care = careFor(next);
-    if (care.day !== localDay() || care.seconds >= 3600 || seconds < 1 || seconds > 12) return;
-    const updated = Math.min(3600, care.seconds + Math.floor(seconds));
-    care.points += 5 * (Math.floor(updated / 600) - Math.floor(care.seconds / 600));
-    care.seconds = updated;
+    if (care.day !== localDay() || care.seconds >= onlineGoalSeconds || seconds < 1 || seconds > 12) return;
+    care.seconds = Math.min(onlineGoalSeconds, care.seconds + Math.floor(seconds));
+    if (care.seconds === onlineGoalSeconds) care.points += 5;
     commit(next, false);
   },
   sendPetMessage(projectId: string, peer: string, text: string, id: string) {
     const project = data.projects.find((item) => item.id === projectId && !item.archived);
     const members = projectMembers(project, data.members);
     if (!project || peer === "lin" || !members.some((m) => m.id === peer) || !members.some((m) => m.id === "lin"))
-      throw Error("只能给当前项目的队友留言。");
+      throw Error("You can only message teammates in this project.");
     text = text.trim();
-    if (!text || Array.from(text).length > 500) throw Error("留言需为1至500个字符。");
+    if (!text || Array.from(text).length > 500) throw Error("Write a message between 1 and 500 characters.");
     const next = structuredClone(data);
     const thread = ((next.petThreads ??= {})[threadKey(projectId, peer)] ??= { messages: [], read: 0 });
     if (thread.messages.some((message) => message.id === id)) return;
@@ -726,7 +851,7 @@ export const workspaceService = {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = "GridTogether-本地备份.json";
+    a.download = "GridTogether-local-backup.json";
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   },

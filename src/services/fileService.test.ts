@@ -15,6 +15,6 @@ describe('本地文件成果存储',()=>{
    expect(await downloaded!.text()).toBe('GridTogether file content')
    expect(link.download).toBe('result.txt');expect(link.click).toHaveBeenCalledOnce()
  })
- it('找不到文件时清楚报错',async()=>{await expect(downloadFile('missing','result.txt')).rejects.toThrow('文件已不在本地存储中')})
+ it('找不到文件时清楚报错',async()=>{await expect(downloadFile('missing','result.txt')).rejects.toThrow('no longer stored in this browser')})
  it('超过 20 MB 的文件不写入数据库',async()=>{const file=new File([new Uint8Array(20*1024*1024+1)],'large.bin');await expect(saveFile(file,'large')).rejects.toThrow('20 MB')})
 })

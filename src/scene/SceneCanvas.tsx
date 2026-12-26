@@ -20,9 +20,9 @@ class SceneBoundary extends Component<
   render() {
     return this.state.error ? (
       <div className="scene-fallback">
-        当前浏览器未能启动 3D。请使用支持 WebGL 的浏览器。
+        Couldn't load the 3D scene. Use a browser that supports WebGL.
         <br />
-        任务和成果功能仍可正常使用。
+        Tasks and deliverables are still available.
       </div>
     ) : (
       this.props.children
@@ -41,7 +41,7 @@ export default function SceneCanvas(props: {
     <div className={`scene-viewport ${expanded ? "expanded" : ""}`}>
       <div className="scene-watermark">OUR LITTLE WORLD</div>
       <div className="scene-label">
-        <Cube size={15} /> 林间树屋 <span>Treehouse</span>
+        <Cube size={15} /> Woodland Treehouse <span>Treehouse</span>
       </div>
       <SceneBoundary>
         <Canvas
@@ -51,7 +51,7 @@ export default function SceneCanvas(props: {
           dpr={[1, 1.6]}
           gl={{ antialias: true, alpha: true }}
           fallback={
-            <div className="scene-fallback">当前浏览器不支持 WebGL。</div>
+            <div className="scene-fallback">WebGL isn't available in this browser.</div>
           }
         >
           <ambientLight intensity={1.8} />
@@ -85,13 +85,13 @@ export default function SceneCanvas(props: {
           />
         </Canvas>
       </SceneBoundary>
-      <div className="scene-hint">拖动旋转 · 滚轮缩放 · 轻触精灵认识队友</div>
+      <div className="scene-hint">Drag to rotate · Scroll to zoom · Select a companion</div>
       <div className="scene-controls">
-        <button aria-label="重置视角" onClick={() => setReset((n) => n + 1)}>
+        <button aria-label="Reset view" onClick={() => setReset((n) => n + 1)}>
           <ArrowCounterClockwise size={18} />
         </button>
         <button
-          aria-label={expanded ? "退出放大" : "放大场景"}
+          aria-label={expanded ? "Exit expanded view" : "Expand scene"}
           onClick={() => setExpanded(!expanded)}
         >
           {expanded ? <ArrowsIn size={18} /> : <ArrowsOut size={18} />}

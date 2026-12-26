@@ -265,7 +265,7 @@ describe("independent task forest", () => {
     ).toBe(false);
     expect(
       memoryDate({ ...demoTask(0), completedAt: null, dateSource: "unknown" }),
-    ).toBe("完成时间未记录");
+    ).toBe("Completion date unavailable");
     expect(memoryDate(demoTask(0))).toContain("2026");
   });
 });

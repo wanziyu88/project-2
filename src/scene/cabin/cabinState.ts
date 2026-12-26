@@ -29,15 +29,15 @@ export function resolveCabin(progress: CabinProgress) {
   const stairs = house >= 0.3 ? nodes.stairs : 0;
   const waits: Partial<Record<CabinModule, string>> = {};
   if (nodes.house > 0 && nodes.forest < 0.3)
-    waits.house = "等待森林达到 0.3，主树干就位后搭建平台";
+    waits.house = "The platform unlocks once the forest reaches 30%.";
   if (nodes.stairs > 0 && house < 0.3)
-    waits.stairs = "等待森林和房屋达到 0.3，连接支撑与平台";
+    waits.stairs = "Reach 30% in Forest and Cabin to connect the stairs.";
   if (nodes.details > 0 && house < 0.6)
-    waits.details = "地面细节已呈现；平台摆件等待房屋达到 0.6";
+    waits.details = "Ground details are in place. Platform decor unlocks at 60% Cabin progress.";
   if (nodes.details >= 0.6 && nodes.forest < 0.6)
-    waits.details = [waits.details, "松鼠和鸟等待森林达到 0.6"]
+    waits.details = [waits.details, "Squirrels and birds appear at 60% Forest progress."]
       .filter(Boolean)
-      .join("；");
+      .join(" · ");
   return {
     nodes,
     house,
@@ -58,43 +58,43 @@ export const CABIN_COPY: Record<
   { name: string; subtitle: string; states: string[] }
 > = {
   forest: {
-    name: "秋日森林",
-    subtitle: "承托树屋的第一片森林",
+    name: "Autumn Forest",
+    subtitle: "The woodland that supports the treehouse",
     states: [
-      "地形与种植定位",
-      "主树干、支撑分枝与首批树干",
-      "主树冠与三分之二外围树林",
-      "完整秋日树林、地被与弹性树梢",
+      "Terrain and planting sites",
+      "Main trunk, support branches, and first trees",
+      "Main canopy and surrounding trees",
+      "Full canopy, ground cover, and interactive treetops",
     ],
   },
   stairs: {
-    name: "弯曲木梯",
-    subtitle: "从林间，一步步走向小屋",
+    name: "Winding Staircase",
+    subtitle: "A way from the forest floor to the cabin",
     states: [
-      "地面入口定位",
-      "弯曲承重梁与前四级踏步",
-      "全部踏步与转折平台贯通",
-      "扶手、立柱与连接收口完成",
+      "Ground entrance marked",
+      "Curved support and first four steps",
+      "All steps and the landing connected",
+      "Handrails, posts, and joints complete",
     ],
   },
   house: {
-    name: "高架木屋",
-    subtitle: "在枝桠间留下一处住所",
+    name: "Raised Cabin",
+    subtitle: "A cabin nestled among the branches",
     states: [
-      "平台位置标记",
-      "支撑、平台与房屋骨架",
-      "墙板、门窗开口与固定尖顶",
-      "门窗、平台围栏与屋面收边完成",
+      "Platform marked",
+      "Supports, platform, and frame",
+      "Siding, openings, and pitched roof",
+      "Doors, windows, railing, and roof trim complete",
     ],
   },
   details: {
-    name: "林间日常",
-    subtitle: "把生活慢慢搬进森林",
+    name: "Woodland Details",
+    subtitle: "Plants, furnishings, and wildlife",
     states: [
-      "静候生活痕迹",
-      "石块、落叶与花盆底座",
-      "花草、小凳、窗台摆件与静态松鼠和鸟",
-      "暖窗、书本、风铃、落叶与森林动物循环",
+      "Details pending",
+      "Rocks, fallen leaves, and planters",
+      "Plants, stool, windowsill decor, and wildlife",
+      "Glowing windows, books, wind chimes, and animated wildlife",
     ],
   },
 };

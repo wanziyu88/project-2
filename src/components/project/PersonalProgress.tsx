@@ -9,17 +9,17 @@ export function PersonalProgress({ data }: { data: Workspace }) {
     <div className="world-progress">
       <div className="progress-summary">
         <div>
-          <span>当前任务完成率</span>
+          <span>Task Completion</span>
           <strong>
             {progress.percent}
             <small>%</small>
           </strong>
         </div>
         <div>
-          <span>已留下的森林记忆</span>
+          <span>Forest Plots</span>
           <strong>
             {memories.length}
-            <small> 块</small>
+            <small> plots</small>
           </strong>
         </div>
       </div>
@@ -28,14 +28,15 @@ export function PersonalProgress({ data }: { data: Workspace }) {
       </h2>
       <p className="form-help">
         {tasks.length
-          ? `跨 ${new Set(tasks.map((t) => t.projectId)).size} 个项目 · 已完成权重 ${progress.completed} / ${progress.total}`
-          : "完成本人任务并提交有效成果，就会长出第一块森林。"}
+          ? `Across ${new Set(tasks.map((t) => t.projectId)).size} projects · Completed effort ${progress.completed} / ${progress.total}`
+          : "Complete tasks with deliverables to grow your forest."}
       </p>
       <p className="form-help">
-        每项有效完成的任务对应一块固定的地块，点击可查看任务、完成记录与成果，并调整影响因子。
+        Select a plot to see its task, deliverables, and impact.
       </p>
       <p className="form-help">
-        任务重开、转派或筛选不会移走已经留下的记忆；同一任务重复完成不会重复生成。
+        Each task grows one plot. Reopening or reassigning a task keeps its
+        plot.
       </p>
     </div>
   );

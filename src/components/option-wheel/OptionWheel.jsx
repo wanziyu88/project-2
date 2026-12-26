@@ -20,8 +20,10 @@ const DEFAULT_ITEMS = [
 
 const OptionWheel = ({
   items = DEFAULT_ITEMS,
+  itemDetails,
   defaultSelected = 3,
   onChange,
+  onActivate,
   textColor = '#a6a6a6',
   activeColor = '#ffffff',
   side = 'left',
@@ -240,12 +242,18 @@ const OptionWheel = ({
         else if (d < -cfg.count / 2) d += cfg.count;
       }
       applyTarget(cur + d, true);
+      onActivate?.(index);
     },
-    [applyTarget]
+    [applyTarget, onActivate]
   );
 
   const handleKeyDown = useCallback(
     e => {
+      if (e.key === 'Enter' && onActivate) {
+        e.preventDefault();
+        onActivate(selectedRef.current);
+        return;
+      }
       let delta = null;
       if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') delta = -1;
       else if (e.key === 'ArrowDown' || e.key === 'ArrowRight') delta = 1;
@@ -253,7 +261,7 @@ const OptionWheel = ({
       e.preventDefault();
       applyTarget(Math.round(targetRef.current) + delta, true);
     },
-    [applyTarget]
+    [applyTarget, onActivate]
   );
 
   useEffect(() => {
@@ -274,7 +282,7 @@ const OptionWheel = ({
       ref={rootRef}
       role="listbox"
       tabIndex={0}
-      aria-label="Option wheel"
+      aria-label="Options"
       className={`option-wheel${side === 'right' ? ' option-wheel--right' : ''}${isDragging ? ' option-wheel--dragging' : ''}${className ? ` ${className}` : ''}`}
       style={{
         '--ow-text-color': textColor,
@@ -299,7 +307,12 @@ const OptionWheel = ({
           className={`option-wheel__item${selectedIndex === index ? ' option-wheel__item--selected' : ''}`}
           onClick={() => handleItemClick(index)}
         >
-          {label}
+          {itemDetails?.[index] ? (
+            <>
+              <span className="option-wheel__title">{label}</span>
+              <small className="option-wheel__detail">{itemDetails[index]}</small>
+            </>
+          ) : label}
         </div>
       ))}
     </div>

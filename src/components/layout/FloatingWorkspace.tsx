@@ -17,10 +17,10 @@ import { ForestHomeIcon } from "./ForestHomeIcons";
 export type PanelId =
   "projects" | "tasks" | "team" | "results" | "pet" | "settings" | "account";
 const commonEntries = [
-  { id: "tasks", label: "日历", Icon: CalendarBlank },
-  { id: "pet", label: "精灵", Icon: PauseCircle },
-  { id: "projects", label: "项目", Icon: FolderSimple },
-  { id: "account", label: "个人账号", Icon: User },
+  { id: "tasks", label: "Calendar", Icon: CalendarBlank },
+  { id: "pet", label: "Companion", Icon: PauseCircle },
+  { id: "projects", label: "Projects", Icon: FolderSimple },
+  { id: "account", label: "Account", Icon: User },
 ] as const;
 export function FloatingWorkspace({
   children,
@@ -41,8 +41,8 @@ export function FloatingWorkspace({
     ? commonEntries
     : ([
         ...commonEntries.slice(0, 3),
-        { id: "team", label: "团队成员", Icon: Users },
-        { id: "results", label: "团队成果", Icon: FlowerLotus },
+        { id: "team", label: "Team Members", Icon: Users },
+        { id: "results", label: "Team Deliverables", Icon: FlowerLotus },
         commonEntries[3],
       ] as const);
   const [pinned, setPinned] = useState(false);
@@ -127,7 +127,7 @@ export function FloatingWorkspace({
     <>
       <Dock
         className="workspace-dock"
-        label="工作区工具"
+        label="Workspace navigation"
         baseItemSize={44}
         magnification={motion ? 57 : 44}
         distance={86}
@@ -138,10 +138,11 @@ export function FloatingWorkspace({
         bounce={false}
         showLabels={false}
         showIndicators={false}
-        items={[
-          {
-            label: "个人森林",
-            icon: <Tree size={24} weight="duotone" aria-hidden="true" />,
+        items={(() => {
+          const forest = {
+            label: "Personal Forest",
+            centered: true,
+            icon: <Tree size={31.2} weight="duotone" aria-hidden="true" />,
             onClick: onPersonal,
             buttonProps: {
               disabled: blocked,
@@ -149,8 +150,8 @@ export function FloatingWorkspace({
               onPointerEnter: cancel,
               onPointerLeave: leave,
             },
-          },
-          ...entries.map(({ id, label, Icon }) => ({
+          } as const;
+          const items = entries.map(({ id, label, Icon }) => ({
             label,
             className: active === id ? "is-active" : undefined,
             icon: id === "team" || id === "results"
@@ -169,8 +170,10 @@ export function FloatingWorkspace({
               },
               onPointerLeave: leave,
             },
-          })),
-        ]}
+          }));
+          const middle = items.length / 2;
+          return [...items.slice(0, middle), forest, ...items.slice(middle)];
+        })()}
       />
       {active && (
         <div className="mobile-dismiss" onClick={close} aria-hidden="true" />
@@ -196,7 +199,7 @@ export function FloatingWorkspace({
           <div>
             <button
               className={`icon-button ${pinned ? "selected" : ""}`}
-              aria-label={pinned ? "取消固定面板" : "固定面板"}
+              aria-label={pinned ? "Unpin panel" : "Pin panel"}
               aria-pressed={pinned}
               onClick={() => setPinned((v) => !v)}
             >
@@ -204,7 +207,7 @@ export function FloatingWorkspace({
             </button>
             <button
               className="icon-button"
-              aria-label="关闭面板"
+              aria-label="Close panel"
               onClick={close}
             >
               <X size={20} />

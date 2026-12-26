@@ -1,6 +1,6 @@
 import type { Workspace, Task } from "@/types";
 import { FIFTH_MEMBER } from "@/utils/islandProgress";
-const date = (offset: number) => {
+export const demoDate = (offset: number) => {
   const d = new Date();
   d.setDate(d.getDate() + offset);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -30,7 +30,7 @@ export function createSeed(): Workspace {
     status: i > 3 ? "done" : i < 2 ? "in_progress" : "todo",
     weight: weights[i],
     priority: i === 0 ? "high" : i < 4 ? "medium" : "low",
-    deadline: date(i < 4 ? i + 1 : -i + 2),
+    deadline: demoDate(i < 4 ? i + 1 : -i + 2),
     deliverables:
       i > 3
         ? [
@@ -54,7 +54,7 @@ export function createSeed(): Workspace {
     status: "done",
     weight: 2,
     priority: "medium",
-    deadline: date(2),
+    deadline: demoDate(2),
     comments: [],
     deliverables: [
       {
@@ -73,7 +73,7 @@ export function createSeed(): Workspace {
         id: "sprout",
         name: "让灵感落地 · 创意协作平台",
         description: "让每一份小小的努力，都成为我们共同的作品。",
-        deadline: date(14),
+        deadline: demoDate(14),
         teamName: "灵感发芽小队",
         colors: {},
         sceneStage: 3,

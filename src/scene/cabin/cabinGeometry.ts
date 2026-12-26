@@ -41,6 +41,10 @@ export type CabinBatch = {
   glow: boolean;
 };
 export class Builder {
+  constructor(
+    private readonly batchPaint = false,
+    private readonly buildInLayers = false,
+  ) {}
   private groups = new Map<string, BufferGeometry[]>();
   add(
     geometry: BufferGeometry,
@@ -59,7 +63,21 @@ export class Builder {
     geometry.deleteAttribute("uv");
     const flat = geometry.index ? geometry.toNonIndexed() : geometry;
     if (flat !== geometry) geometry.dispose();
-    const key = `${color}|${glow}`;
+    // Share a draw call within a module, preserving separate emissive materials.
+    if (this.batchPaint && !glow) {
+      const tint = new Color(color);
+      const colors = new Float32Array(flat.getAttribute("position").count * 3);
+      for (let i = 0; i < colors.length; i += 3) tint.toArray(colors, i);
+      flat.setAttribute("color", new Float32BufferAttribute(colors, 3));
+      color = "#ffffff";
+    }
+    let layer = 0;
+    if (this.buildInLayers) {
+      flat.computeBoundingBox();
+      const bounds = flat.boundingBox!;
+      layer = Math.floor((bounds.min.y + bounds.max.y) / 1.3);
+    }
+    const key = `${color}|${glow}|${layer}`;
     const group = this.groups.get(key) ?? [];
     group.push(flat);
     this.groups.set(key, group);
@@ -106,7 +124,9 @@ export class Builder {
     this.add(g, color);
   }
   finish(): CabinBatch[] {
-    return [...this.groups].map(([key, parts]) => {
+    return [...this.groups]
+      .sort(([a], [b]) => Number(a.split("|")[2]) - Number(b.split("|")[2]))
+      .map(([key, parts]) => {
       const geometry = mergeGeometries(parts)!;
       parts.forEach((g) => g.dispose());
       geometry.computeBoundingSphere();
@@ -800,17 +820,28 @@ function details(
   }
 }
 
-export function buildCabin(progress: CabinProgress, palette: CabinPalette) {
+export function buildCabin(progress: CabinProgress, palette: CabinPalette, buildInLayers = false) {
   const state = resolveCabin(progress),
-    body = new Builder(),
+    body = new Builder(true),
     base = new Builder();
   terrain(base, palette);
   const trees = forest(body, state.nodes.forest, palette);
-  house(body, state.house, palette, state.warmWindows);
-  stairs(body, state.stairs, palette);
-  details(body, state, palette);
+  const home = new Builder(true, buildInLayers),
+    steps = new Builder(true, buildInLayers),
+    decor = new Builder(true, buildInLayers);
+  house(home, state.house, palette, state.warmWindows);
+  stairs(steps, state.stairs, palette);
+  details(decor, state, palette);
+  // Keep batches separate even when two modules share the same paint.
+  const modules = {
+    forest: body.finish(),
+    house: home.finish(),
+    stairs: steps.finish(),
+    details: decor.finish(),
+  };
   return {
-    body: body.finish(),
+    modules,
+    body: Object.values(modules).flat(),
     trees,
     terrain: base.finish(),
     state,

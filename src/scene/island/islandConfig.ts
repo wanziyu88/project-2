@@ -2,7 +2,7 @@ export const NODES = [0, 0.3, 0.6, 1] as const;
 export type IslandNode = (typeof NODES)[number];
 export type ModuleId = "water" | "beach" | "house" | "palms" | "details";
 export type IslandProgress = Record<ModuleId, IslandNode>;
-export const NODE_NAMES = ["基线", "初建", "主体", "完成"] as const;
+export const NODE_NAMES = ["Baseline", "Early Build", "Main Structure", "Complete"] as const;
 export const MODULES: {
   id: ModuleId;
   name: string;
@@ -11,33 +11,33 @@ export const MODULES: {
 }[] = [
   {
     id: "water",
-    name: "水域",
+    name: "Water",
     english: "WATER",
-    stages: ["水域边界", "果冻水面与划水", "三种鱼与海龟", "八个海洋生物"],
+    stages: ["Water boundary", "Water surface and ripples", "Three fish and a sea turtle", "All eight sea creatures"],
   },
   {
     id: "beach",
-    name: "沙滩",
+    name: "Beach",
     english: "BEACH",
-    stages: ["连续地形", "完整沙床", "沙脊与湿沙", "沙粒与贝壳"],
+    stages: ["Connected terrain", "Full sand bed", "Sand ridges and wet sand", "Sand grain and shells"],
   },
   {
     id: "house",
-    name: "房屋",
+    name: "House",
     english: "HOUSE",
-    stages: ["建造位置", "地基和柱体", "墙体与屋顶", "门窗和露台"],
+    stages: ["Building site", "Foundations and columns", "Walls and roof", "Doors, windows, and deck"],
   },
   {
     id: "palms",
-    name: "棕榈树",
+    name: "Palms",
     english: "PALMS",
-    stages: ["种植点", "树干成形", "树冠展开", "多株与叶片"],
+    stages: ["Planting sites", "Trunks", "Palm crowns", "Full grove and foliage"],
   },
   {
     id: "details",
-    name: "细节",
+    name: "Details",
     english: "DETAILS",
-    stages: ["基础石块", "石组与植物", "气态云与小物", "整体点缀"],
+    stages: ["Scattered rocks", "Rock clusters and plants", "Clouds and small props", "Finishing touches"],
   },
 ];
 export function allModules(node: IslandNode): IslandProgress {

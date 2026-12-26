@@ -6,6 +6,15 @@ export function projectMembers(
   project: Project | undefined,
   members: Member[],
 ) {
+  if (project?.membership) {
+    const ids = new Set([
+      project.membership.creatorId,
+      ...project.membership.invitations
+        .filter(invitation => invitation.acceptedAt)
+        .map(invitation => invitation.memberId),
+    ]);
+    return members.filter(member => ids.has(member.id));
+  }
   return project && (project.sceneTemplate || "treehouse") === "treehouse"
     ? cabinMembers(project, members)
     : boxHouseMembers(project, members);

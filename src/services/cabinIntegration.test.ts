@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createSeed as baseSeed } from "./seed";
+import { WORKSPACE_REVISION } from "./scenePresets";
 // Freeze calendar fixtures in legacy migration tests; the calendar migration has its own suite.
 const createSeed = () => ({ ...baseSeed(), calendarRevision: 2, sceneProgressRevision: 1 });
 import { projectMembers } from "@/utils/projectMembers";
@@ -41,7 +42,7 @@ describe("枫眠谷四人建设接入", () => {
     const data = s.getSnapshot(),
       p = data.projects[0];
     expect(p.name).toBe("枫眠谷 · 体验项目");
-    expect(data.schemaRevision).toBe(10);
+    expect(data.schemaRevision).toBe(WORKSPACE_REVISION);
     expect(projectMembers(p, data.members).map((m) => m.id)).toEqual([
       "lin",
       "yu",
@@ -153,11 +154,9 @@ describe("枫眠谷四人建设接入", () => {
     const { workspaceService: s } = await import("./workspaceService");
     const id = s.createSceneDemo("treehouse"),
       d = s.getSnapshot();
-    const task = d.tasks.find(
-      (t) =>
-        t.projectId === id && t.assigneeId === "lin" && t.status !== "done",
-    )!;
-    expect(() => s.saveTask({ ...task, assigneeId: "he" })).toThrow("四位");
+    const task = { ...d.tasks.find(t => t.projectId === id && t.status !== "done")!, assigneeId: "lin" };
+    expect(() => s.saveTask({ ...task, assigneeId: "he" })).toThrow("four Maple Hollow members");
+    s.saveTask(task);
     s.completeTask(task.id, result);
     const built = s
       .getSnapshot()

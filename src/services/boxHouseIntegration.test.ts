@@ -116,7 +116,7 @@ describe("方寸之间三人项目接入", () => {
     const template = before.tasks.find(t=>t.projectId===id)!;
     const task:Task={...template,id:"box-pending",assigneeId:"lin",status:"todo",deliverables:[]};
     s.saveTask(task);
-    expect(() => s.saveTask({ ...task, assigneeId: "an" })).toThrow("三位");
+    expect(() => s.saveTask({ ...task, assigneeId: "an" })).toThrow("three Pocket House members");
     s.completeTask(task.id, result);
     const built = s
       .getSnapshot()

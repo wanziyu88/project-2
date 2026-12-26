@@ -101,24 +101,24 @@ export function PetMessages({
     >
       <DialogContent className="pet-chat">
         <DialogTitle>
-          {peer ? `${peer.name} · ${companionOf(data, peer).name}` : "团队留言"}
+          {peer ? `${peer.name} · ${companionOf(data, peer).name}` : "Team Messages"}
         </DialogTitle>
-        <DialogDescription>{project.name} · 本地留言演示</DialogDescription>
+        <DialogDescription>{project.name} · Local demo</DialogDescription>
         {peer ? (
           <>
             <div className="pet-chat-tools">
-              <button onClick={() => onTarget("lin")}>返回会话</button>
+              <button onClick={() => onTarget("lin")}>Back to Messages</button>
               <button
                 onClick={() => {
                   playPet("pet", false, peer.id);
                   onTarget(null);
                 }}
               >
-                抚摸精灵
+                Pet Companion
               </button>
             </div>
-            <div ref={list} className="pet-chat-log" aria-label="留言记录">
-              {!thread?.messages.length && <p>还没有留言，打个招呼吧。</p>}
+            <div ref={list} className="pet-chat-log" aria-label="Message history">
+              {!thread?.messages.length && <p>No messages yet</p>}
               {thread?.messages.map((message, index) => (
                 <div
                   key={message.id}
@@ -131,8 +131,8 @@ export function PetMessages({
                   className={`pet-chat-message ${message.from === "lin" ? "own" : ""}`}
                 >
                   <small>
-                    {message.from === "lin" ? "我" : peer.name} ·{" "}
-                    {new Date(message.at).toLocaleString("zh-CN")}
+                    {message.from === "lin" ? "You" : peer.name} ·{" "}
+                    {new Date(message.at).toLocaleString("en-US")}
                   </small>
                   <p>{message.text}</p>
                 </div>
@@ -145,8 +145,8 @@ export function PetMessages({
               }}
             >
               <textarea
-                aria-label="留言"
-                placeholder="写下留言…"
+                aria-label="Messages"
+                placeholder="Write a message…"
                 rows={3}
                 maxLength={500}
                 value={draft}
@@ -164,7 +164,7 @@ export function PetMessages({
                 }}
               />
               <button className="primary-button" disabled={!draft.trim()}>
-                发送留言
+                Send Message
               </button>
             </form>
           </>
@@ -189,11 +189,11 @@ export function PetMessages({
                 return (
                   <button key={member.id} onClick={() => onTarget(member.id)}>
                     <strong>
-                      {member.name} {unread ? `· ${unread} 条未读` : ""}
+                      {member.name} {unread ? `· ${unread} unread` : ""}
                     </strong>
-                    <span>{last?.text ?? "发起留言"}</span>
+                    <span>{last?.text ?? "Start Chat"}</span>
                     {last && (
-                      <small>{new Date(last.at).toLocaleString("zh-CN")}</small>
+                      <small>{new Date(last.at).toLocaleString("en-US")}</small>
                     )}
                   </button>
                 );
@@ -204,7 +204,7 @@ export function PetMessages({
                 onTarget(null);
               }}
             >
-              抚摸我的精灵
+              Pet My Companion
             </button>
           </div>
         )}

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Deliverable } from "@/types";
+import { progressOf } from "@/utils/progress";
 const map = new Map<string, string>();
 const storage = {
   getItem: (key: string) => map.get(key) ?? null,
@@ -18,10 +19,46 @@ beforeEach(() => {
   vi.resetModules();
 });
 describe("本地成果与场景事务", () => {
+  it("邀请成员须接受后才能分派任务及评价，刷新后保留状态", async () => {
+    const { workspaceService: s } = await import("./workspaceService");
+    const { projectMembers } = await import("@/utils/projectMembers");
+    const project = {
+      id: "invitation-test", name: "新项目", teamName: "新团队",
+      description: "", deadline: "", colors: {}, sceneStage: 0,
+      sceneTemplate: "dollhouse" as const,
+    };
+    expect(() => s.createProject(project, ["yu"])).toThrow();
+    s.createProject(project, ["yu", "chen"]);
+    const { projects, tasks, members } = s.getSnapshot();
+    const created = projects.find(item => item.id === project.id)!;
+    const invitation = created.membership!.invitations[0];
+    const task = { ...tasks[0], id: "invited-task", projectId: project.id, assigneeId: "yu" };
+    expect(projectMembers(created, members).map(member => member.id)).toEqual(["lin"]);
+    expect(() => s.saveTask(task)).toThrow("Choose a member who has joined the project.");
+    expect(() => s.saveMemberFeedback(project.id, "yu", "lin", 4)).toThrow();
+    expect(s.acceptProjectInvitation(invitation.id)).toEqual({ projectId: project.id, memberId: "yu" });
+    s.saveTask(task);
+    s.saveMemberFeedback(project.id, "yu", "lin", 4);
+    s.saveMemberFeedback(project.id, "yu", "lin", 5);
+    const before = s.getSnapshot();
+    s.acceptProjectInvitation(invitation.id);
+    expect(s.getSnapshot()).toEqual(before);
+    vi.resetModules();
+    const { workspaceService: reload } = await import("./workspaceService");
+    const after = reload.getSnapshot();
+    expect(after.projects.find(item => item.id === project.id)?.membership).toEqual(
+      before.projects.find(item => item.id === project.id)?.membership,
+    );
+    expect(after.projects.find(item => item.id === project.id)?.boxHouseConstruction?.owners).toEqual(
+      before.projects.find(item => item.id === project.id)?.boxHouseConstruction?.owners,
+    );
+    expect(after.memberFeedback).toEqual([expect.objectContaining({ score: 5, reviewerId: "yu" })]);
+  });
   it("迁移旧资料时保留任务并备份原文，补齐模板和精灵", async () => {
     const { createSeed } = await import("./seed");
     const old = createSeed();
     old.calendarRevision = 2;
+    old.projects[0].name = "我的项目";
     old.members = old.members.filter((m) => m.id !== "he");
     old.tasks = old.tasks.filter((t) => t.assigneeId !== "he");
     old.tasks.find((t) => t.id === "task-5")!.title = "用户保存的任务名称";
@@ -121,7 +158,7 @@ describe("本地成果与场景事务", () => {
     s.saveTask({...s.getSnapshot().tasks.find(t=>t.id==="task-0")!,assigneeId:"lin"});
     s.completeTask("task-0", deliverable);
     const before = s.getSnapshot();
-    expect(before.projects[0].sceneStage).toBe(5);
+    expect(before.projects[0].sceneStage).toBe(progressOf(before.tasks.filter(t => t.projectId === "sprout")).stage);
     expect(before.tasks[0].status).toBe("done");
     expect(before.tasks[0].deliverables).toHaveLength(1);
     expect(before.activities.some(a=>a.text.includes("提交成果并完成"))).toBe(true);
@@ -138,8 +175,9 @@ describe("本地成果与场景事务", () => {
     const { workspaceService: s } = await import("./workspaceService");
     s.saveTask({...s.getSnapshot().tasks.find(t=>t.id==="task-0")!,assigneeId:"lin"});
     s.completeTask("task-0", deliverable);
+    const earned = s.getSnapshot().projects[0].sceneStage;
     s.saveTask({ ...s.getSnapshot().tasks[1], id: "new-task", weight: 3 });
-    expect(s.getSnapshot().projects[0].sceneStage).toBe(5);
+    expect(s.getSnapshot().projects[0].sceneStage).toBe(earned);
   });
   it("拒绝重复完成，避免重复成果和奖励", async () => {
     const { workspaceService: s } = await import("./workspaceService");

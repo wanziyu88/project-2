@@ -3,7 +3,7 @@ import type { Companion, Member, Workspace } from "@/types";
 export function companionOf(data: Workspace, member: Member): Companion {
   const pet = (
     data.companions?.[member.id] ?? {
-      name: member.id === "lin" ? "小薄荷" : `${member.name}的精灵`,
+      name: member.id === "lin" ? "Minty" : `${member.name}'s companion`,
       color: presets[member.id]?.[1] ?? member.color,
       shape: presets[member.id]?.[0] ?? "round",
       accessory: "none",
@@ -23,5 +23,5 @@ export function companionOf(data: Workspace, member: Member): Companion {
 }
 
 export function forestCompanion(pet: Companion): Companion {
-  return pet.forestAppearanceSet ? { ...pet, color: companionColor(pet.color), accessory: "none" } : { ...pet, shape: "star", color: palette[0][1], accessory: "none" };
+  return pet.forestAppearanceSet ? { ...pet, color: companionColor(pet.color), accessory: "none" } : { ...pet, shape: "round", color: palette[0][1], accessory: "none" };
 }

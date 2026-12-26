@@ -7,14 +7,21 @@ import {
   type Group,
 } from "three";
 import type { Companion } from "@/types";
+
+const previewEyeScale = 1.31;
+
 export function CompanionBody({
   pet,
   jelly = false,
+  flat = false,
   eyeRig,
+  sleeping = false,
 }: {
   pet: Companion;
   jelly?: boolean;
+  flat?: boolean;
   eyeRig?: Ref<Group>;
+  sleeping?: boolean;
 }) {
   const geometry = useMemo(() => {
     if (pet.shape === "cloud") {
@@ -51,13 +58,6 @@ export function CompanionBody({
           sy = 0.86;
           depth = 0.78;
           break;
-        case "square":
-          sx = sy = Math.pow(
-            Math.abs(Math.cos(angle)) ** 4 + Math.abs(Math.sin(angle)) ** 4,
-            -0.25,
-          );
-          depth = 0.74;
-          break;
         case "capsule":
           sx = .8;
           sy = depth = .92;
@@ -85,8 +85,8 @@ export function CompanionBody({
   ];
   useEffect(() => () => geometry.dispose(), [geometry]);
   return (
-    <group position={[0, -bottom - 0.24, 0]}>
-      {jelly && <mesh geometry={geometry} scale={[1.045, 1.06, 1.025]}>
+    <group position={[0, -bottom - 0.24, 0]} scale={[1, 1, flat ? 0.03 : 1]}>
+      {jelly && !flat && <mesh geometry={geometry} scale={[1.045, 1.06, 1.025]}>
         <shaderMaterial side={BackSide} transparent depthWrite={false}
           vertexShader={`varying vec3 vNormal; varying vec3 vView;
             void main() { vec4 p = modelViewMatrix * vec4(position, 1.0);
@@ -98,11 +98,12 @@ export function CompanionBody({
               gl_FragColor = vec4(1.0, 1.0, 1.0, 0.85 * (1.0 - smoothstep(0.12, 0.32, facing))); }`}
         />
       </mesh>}
-      <mesh geometry={geometry} castShadow={!jelly}>
+      <mesh geometry={geometry} castShadow={!jelly && !flat}>
+        {flat ? <meshBasicMaterial color={pet.color} toneMapped={false} /> :
         <meshPhysicalMaterial color={pet.color} emissive={pet.color} emissiveIntensity={.12}
           metalness={0} roughness={.9} transmission={.3} thickness={.18}
           ior={1.22} specularIntensity={0} clearcoat={0}
-          attenuationColor={pet.color} attenuationDistance={1.8} />
+          attenuationColor={pet.color} attenuationDistance={1.8} />}
       </mesh>
       <group ref={eyeRig}>
       {[-0.085, 0.085].map((x) => (
@@ -113,9 +114,9 @@ export function CompanionBody({
             Math.min(0.045, top * 0.24),
             geometry.boundingBox!.max.z + .008,
           ]}
-          scale={[0.78, 1.1, 0.4]}
+          scale={sleeping ? [0.98, 0.15, 0.35] : [0.78, 1.1, 0.4]}
         >
-          <sphereGeometry args={[0.047, 16, 12]} />
+          <sphereGeometry args={[0.047 * (flat ? previewEyeScale : 1), 16, 12]} />
           <meshBasicMaterial color="#ffffff" toneMapped={false} />
         </mesh>
       ))}

@@ -1,9 +1,8 @@
-import type { Workspace, Task } from "@/types";
+import type { Workspace } from "@/types";
 import { createForestFixtures } from "@/scene/forest/forestFixtures";
 import { syncPersonalForest } from "@/utils/personalForest";
 import { validCompletion } from "@/utils/islandProgress";
-import { memberIslandProgress } from "@/utils/islandProgress";
-import { projectMembers } from "@/utils/projectMembers";
+import { demoProjectPlan } from "./demoProjectPlan";
 const dateKey = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 export function migrateCalendar(w: Workspace) {
@@ -13,90 +12,15 @@ export function migrateCalendar(w: Workspace) {
   monday.setDate(now.getDate() - ((now.getDay() + 6) % 7));
   for (const p of w.projects) {
     const tasks = w.tasks.filter((t) => t.projectId === p.id);
-    // Only recognizable original demo projects receive supplemental demo tasks.
-    if (
-      p.archived ||
-      ![
-        "让灵感落地 · 创意协作平台",
-        "方寸之间 · 体验项目",
-        "椰风屿 · 体验项目",
-        "枫眠谷 · 体验项目",
-      ].includes(p.name) ||
-      !tasks.length ||
-      !tasks.every((t) =>
-        /^(task-(?:\d+|he)|demo-.*task-(?:\d+|he))$/.test(t.id),
-      )
-    )
-      continue;
-    const total = tasks.reduce((n, t) => n + t.weight, 0),
-      done = tasks.filter(validCompletion).reduce((n, t) => n + t.weight, 0);
-    const target =
-      p.sceneTemplate === "pond"
-        ? 75
-        : p.sceneTemplate === "dollhouse"
-          ? 65
-          : 80;
-    let denominator = Math.max(20, Math.ceil(total / 20) * 20);
-    while (
-      (denominator * target) / 100 < done ||
-      denominator * (1 - target / 100) < total - done
-    )
-      denominator += 20;
-    const doneExtra = Math.round((denominator * target) / 100) - done,
-      pendingExtra = denominator - total - doneExtra;
-    const members = projectMembers(p, w.members).filter((m) => m.id !== "lin");
-    for (let i = 0; i < doneExtra + pendingExtra; i++) {
-      const complete = i < doneExtra,
-        id = `calendar-demo-${p.id}-${i}`,
-        day = new Date(monday);
-      day.setDate(day.getDate() + (i % 7));
-      w.tasks.push({
-        id,
-        projectId: p.id,
-        title: complete
-          ? `完成建设验收 ${i + 1}`
-          : `推进建设细节 ${i - doneExtra + 1}`,
-        description: "团队建设演示待办",
-        assigneeId: members[i % members.length].id,
-        status: complete ? "done" : "todo",
-        weight: 1,
-        priority: "medium",
-        deadline: dateKey(day),
-        scheduleStart: dateKey(day),
-        scheduleEnd: dateKey(day),
-        completedAt: complete ? day.toISOString() : undefined,
-        deliverables: complete
-          ? [
-              {
-                id: `${id}-result`,
-                name: "验收记录",
-                type: "text",
-                content: "建设细节已确认并归档。",
-                createdAt: day.toISOString(),
-              },
-            ]
-          : [],
-        comments: [],
-      });
-    }
-    for (const [i, t] of tasks.entries()) {
+    const plan = demoProjectPlan[p.sceneTemplate ?? "treehouse"];
+    if (p.archived || p.membership || p.name !== plan.name) continue;
+    for (const [i, task] of tasks.entries()) {
+      if (task.scheduleStart || !task.deadline || !plan.tasks.some(([title]) => title === task.title)) continue;
       const day = new Date(monday);
       day.setDate(day.getDate() + (i % 7));
-      t.scheduleStart = dateKey(day);
-      t.scheduleEnd = dateKey(day);
+      task.scheduleStart = dateKey(day);
+      task.scheduleEnd = dateKey(day);
     }
-    for (const c of [
-      p.cabinConstruction,
-      p.boxHouseConstruction,
-      p.islandConstruction,
-    ])
-      if (c)
-        for (const key of Object.keys(c.built))
-          (c.built as Record<string, number>)[key] = memberIslandProgress(
-            w.tasks,
-            p.id,
-            (c.owners as Record<string, string>)[key],
-          ).node;
   }
   w.rewardedTaskIds = [
     ...new Set([

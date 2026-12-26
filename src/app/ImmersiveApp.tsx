@@ -15,13 +15,17 @@ import {
 } from "@/components/layout/FloatingWorkspace";
 import { useWorkspace, workspaceService } from "@/services/workspaceService";
 import { useAppStore } from "@/store/useAppStore";
-import { TaskCalendar, WeeklyProgress } from "@/components/task/TaskCalendar";
+import { TaskCalendar, ProjectTaskProgress } from "@/components/task/TaskCalendar";
 import { TaskList } from "@/components/task/TaskList";
 import { TaskDialog } from "@/components/task/TaskDialog";
+import { ForestTodaySidebar } from "@/components/task/ForestTodaySidebar";
 import { ProjectDialog } from "@/components/project/ProjectDialog";
+import { InvitationDialog, MemberFeedback, TeamInvitations } from "@/components/project/TeamInvitations";
+import { PersonalWorkProfile } from "@/components/project/PersonalWorkProfile";
 import { RightPanel } from "@/components/project/RightPanel";
 import { PetMessages } from "@/components/project/PetMessages";
 import { usePetTime } from "@/components/project/usePetTime";
+import { PointsMenu } from "@/components/project/PointsMenu";
 import { companionOf, forestCompanion } from "@/utils/companion";
 import { CompanionPanel } from "@/components/project/CompanionPanel";
 import { WorldProgress } from "@/components/project/WorldProgress";
@@ -33,6 +37,7 @@ import {
   PersonalProjects,
 } from "@/components/project/WorkspaceMenu";
 import { PersonalProgress } from "@/components/project/PersonalProgress";
+import { sceneModuleProgress } from "@/utils/sceneTaskProgress";
 import { personalTasks } from "@/utils/personalProgress";
 const PersonalForest = lazy(
   () => import("@/personal-forest-preview/ForestPreview"),
@@ -43,6 +48,8 @@ export default function ImmersiveApp() {
   const data = useWorkspace(),
     ui = useAppStore();
   usePetTime();
+  const [invitationToken, setInvitationToken] = useState(() => new URLSearchParams(location.search).get("invite"));
+  const [invitedView, setInvitedView] = useState<{ projectId: string; memberId: string } | null>(null);
   const [chatDrafts, setChatDrafts] = useState<Record<string, string>>({});
   const [petDirty, setPetDirty] = useState(false);
   const [chat, setChat] = useState<{ project: string; target: string } | null>(
@@ -74,7 +81,8 @@ export default function ImmersiveApp() {
     }
   });
   const project =
-      data.projects.find((p) => p.id === ui.projectId) || data.projects[0],
+      data.projects.find((p) => !p.archived && p.id === ui.projectId) ||
+      data.projects.find((p) => !p.archived),
     personal = ui.space === "personal" || !project,
     tasks = personal
       ? personalTasks(data)
@@ -117,17 +125,28 @@ export default function ImmersiveApp() {
     return () => clearTimeout(t);
   }, [hint]);
   const restoringUrl = useRef(false);
+  const currentProjects = useRef(data.projects);
+  currentProjects.current = data.projects;
   useEffect(() => {
     const restore = () => {
       restoringUrl.current = true;
-      const params = new URLSearchParams(location.search);
+      const url = new URL(location.href);
+      const params = url.searchParams;
+      setInvitationToken(params.get("invite"));
       const id = params.get("project");
       if (
         params.get("space") === "team" &&
-        data.projects.some((p) => p.id === id)
+        currentProjects.current.some((p) => !p.archived && p.id === id)
       )
         ui.setProject(id!);
-      else ui.goPersonal();
+      else {
+        ui.goPersonal();
+        if (params.get("space") === "team") {
+          params.set("space", "personal");
+          params.delete("project");
+          history.replaceState(history.state, "", url);
+        }
+      }
       const p = params.get("panel");
       setActive(
         ["tasks", "pet", "projects", "account", "team", "results"].includes(
@@ -143,7 +162,7 @@ export default function ImmersiveApp() {
     restore();
     window.addEventListener("popstate", restore);
     return () => window.removeEventListener("popstate", restore);
-  }, [data.projects]);
+  }, [ui.setProject, ui.goPersonal]);
   useEffect(() => {
     if (restoringUrl.current) return;
     const url = new URL(location.href);
@@ -165,8 +184,14 @@ export default function ImmersiveApp() {
     ui.setProject(id);
     setActive(null);
   }
+  function closeInvitation() {
+    const url = new URL(location.href);
+    url.searchParams.delete("invite");
+    history.replaceState(history.state, "", url);
+    setInvitationToken(null);
+  }
   function openPersonalForest() {
-    if (active === "pet" && petDirty && !window.confirm("放弃未保存的精灵外观？"))
+    if (active === "pet" && petDirty && !window.confirm("Discard unsaved appearance changes?"))
       return;
     setChat(null);
     ui.goPersonal();
@@ -177,14 +202,15 @@ export default function ImmersiveApp() {
       const member = data.members.find(({ id }) => id === "lin");
       return (
         <div className="forest-account">
-          <strong>{member?.name ?? "个人空间"}</strong>
-          <p>本地演示账号</p>
+          <strong>{member?.name ?? "Personal Workspace"}</strong>
+          <p>Demo account</p>
           <button
             className="primary-button"
             onClick={openPersonalForest}
           >
-            返回个人森林
+            Back to Personal Forest
           </button>
+          <PersonalWorkProfile data={data} active={active === "account"} />
         </div>
       );
     }
@@ -226,23 +252,30 @@ export default function ImmersiveApp() {
               className={teamTab === "activity" ? "selected" : ""}
               onClick={() => setTeamTab("activity")}
             >
-              近期动态
+              Recent Activity
             </button>
             <button
               className={teamTab === "members" ? "selected" : ""}
               onClick={() => setTeamTab("members")}
             >
-              成员与贡献
+              Members & Contributions
             </button>
           </div>
           {teamTab === "activity" ? (
             <RightPanel data={data} project={project} tasks={tasks} />
           ) : (
-            <MembersPage
-              tasks={tasks}
-              members={teamMembers}
-              project={project}
-            />
+            <>
+              <MembersPage tasks={tasks} members={teamMembers} project={project} />
+              <TeamInvitations key={project.id} project={project} data={data} />
+              <MemberFeedback key={`${project.id}-${invitedView?.memberId ?? "lin"}`}
+                project={project} data={data}
+                reviewerId={invitedView?.projectId === project.id ? invitedView.memberId : "lin"} />
+              {invitedView?.projectId === project.id && (
+                <button type="button" className="secondary-button" onClick={() => setInvitedView(null)}>
+                  Switch back to my account
+                </button>
+              )}
+            </>
           )}
         </>
       );
@@ -254,13 +287,13 @@ export default function ImmersiveApp() {
               className={resultTab === "progress" ? "selected" : ""}
               onClick={() => setResultTab("progress")}
             >
-              场景与进度
+              Scene & Progress
             </button>
             <button
               className={resultTab === "files" ? "selected" : ""}
               onClick={() => setResultTab("files")}
             >
-              成果收藏
+              Project Deliverables
             </button>
           </div>
           {resultTab === "progress" ? (
@@ -297,13 +330,13 @@ export default function ImmersiveApp() {
   return (
     <main
       className={`world-shell ${personal ? "world-forest-home" : ""} ${active ? "has-panel" : ""}`}
-      aria-label="GridTogether 协作空间"
+      aria-label="GridTogether Workspace"
     >
       <Suspense
         fallback={
           <div className="world-loading" role="status">
             <Tree size={30} />
-            正在走进我们的小世界…
+            Loading scene…
           </div>
         }
       >
@@ -320,6 +353,13 @@ export default function ImmersiveApp() {
             workspaceRecords={data.forestMemories?.lin ?? []}
             onRecordsChange={workspaceService.saveForestRecords}
             onCreateTask={() => ui.setCreatingTask(true)}
+            onPetInteraction={() => {
+              try {
+                workspaceService.awardForestInteraction();
+              } catch (error) {
+                toast.error((error as Error).message, { id: "points-save-failed" });
+              }
+            }}
             reset={reset}
           />
         ) : (
@@ -339,8 +379,21 @@ export default function ImmersiveApp() {
           />
         )}
       </Suspense>
+      {personal && <PointsMenu care={data.petCare} />}
+      {personal && (
+        <ForestTodaySidebar
+          tasks={tasks}
+          projects={data.projects}
+          onCreate={date => {
+            setCalendarDate(date);
+            ui.setCreatingTask(true);
+          }}
+          onOpen={ui.openTask}
+          onSubmit={id => ui.openTask(id, "deliverable")}
+        />
+      )}
       {!personal && <header className="workspace-brand-header">
-        <a className="world-brand workspace-brand-link" href={import.meta.env.BASE_URL} aria-label="GridTogether，返回落地页" title="返回落地页">
+        <a className="world-brand workspace-brand-link" href={import.meta.env.BASE_URL} aria-label="GridTogether home" title="Back to home">
           <BrandLogo />
         </a>
       </header>}
@@ -360,9 +413,8 @@ export default function ImmersiveApp() {
         />
       )}
       {!personal && (
-        <WeeklyProgress
+        <ProjectTaskProgress
           tasks={tasks}
-          projects={data.projects}
           onOpen={() => setActive("tasks")}
         />
       )}
@@ -373,7 +425,7 @@ export default function ImmersiveApp() {
             active === "pet" &&
             id !== "pet" &&
             petDirty &&
-            !window.confirm("放弃未保存的精灵外观？")
+            !window.confirm("Discard unsaved appearance changes?")
           )
             return;
           setActive(id);
@@ -387,20 +439,20 @@ export default function ImmersiveApp() {
       {!personal && hint && (
         <div className="world-intro" role="status">
           <span>
-            鼠标移到边缘，展开你的工具
+            Scene Controls
             <br />
             <small>
               {personal
-                ? "拖动平移 · 靠近放大 · 点击查看任务记忆"
-                : project?.sceneTemplate === "pond"
-                  ? "拖动水面划水 · 拖动陆地旋转 · 点击精灵互动"
+                ? "Drag to pan · Scroll to zoom · Select a plot for details"
+                : project?.sceneTemplate === "pond" && (sceneModuleProgress(project, tasks).water ?? 0) > 0
+                  ? "Drag across water for ripples · Drag land to rotate · Select a companion"
                   : !personal && project?.sceneTemplate === "dollhouse"
-                    ? "点击箱盖开合 · 上盖贴纸可拖动摆放"
-                    : "拖动旋转 · 滚轮缩放 · 点击精灵互动"}
+                    ? "Click the lid to open or close it · Drag stickers to move them"
+                    : "Drag to rotate · Scroll to zoom · Select a companion"}
             </small>
           </span>
           <button
-            aria-label="知道了"
+            aria-label="Dismiss controls"
             onClick={() => {
               setHint(false);
               try {
@@ -418,8 +470,28 @@ export default function ImmersiveApp() {
       <ProjectDialog
         open={createProject}
         onClose={() => setCreateProject(false)}
+        onCreated={() => {
+          setTeamTab("members");
+          setActive("team");
+        }}
       />
-      <Toaster position="top-center" richColors closeButton />
+      {invitationToken && (
+        <InvitationDialog token={invitationToken} data={data} onClose={closeInvitation}
+          onJoin={(projectId, memberId) => {
+            closeInvitation();
+            setInvitedView({ projectId, memberId });
+            setTeamTab("members");
+            setActive("team");
+            ui.setProject(projectId);
+          }} />
+      )}
+      <Toaster
+        position="top-center"
+        richColors
+        closeButton
+        containerAriaLabel="Notifications"
+        toastOptions={{ closeButtonAriaLabel: "Dismiss notification" }}
+      />
     </main>
   );
 }

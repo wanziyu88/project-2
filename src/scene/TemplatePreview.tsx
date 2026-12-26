@@ -1,22 +1,35 @@
-import { Canvas } from "@react-three/fiber";
+import { Canvas, useThree } from "@react-three/fiber";
+import { useLayoutEffect, useMemo } from "react";
+import { MeshStandardMaterial } from "three";
 import type { SceneTemplate } from "@/types";
 import { CabinScene } from "./cabin/CabinScene";
 import { FULL_CABIN } from "./cabin/cabinState";
 import { CABIN_WORLD_SCALE, CABIN_WORLD_Y } from "./cabin/cabinIntegration";
-import { CabinLighting } from "./cabin/CabinLighting";
 import { BoxHouseScene } from "./boxhouse/BoxHouseScene";
 import { allModules as allBoxModules } from "./boxhouse/boxHouseConfig";
 import { IslandScene } from "./island/IslandScene";
-import { IslandLighting } from "./island/IslandLighting";
 import { allModules } from "./island/islandConfig";
+
+function WhiteModelMaterial() {
+  const { scene, invalidate } = useThree();
+  const material = useMemo(() => new MeshStandardMaterial({ color: "#fff", roughness: .9 }), []);
+  useLayoutEffect(() => {
+    const previous = scene.overrideMaterial;
+    scene.overrideMaterial = material;
+    invalidate();
+    return () => { scene.overrideMaterial = previous; material.dispose(); };
+  }, [scene, invalidate, material]);
+  return null;
+}
 export default function TemplatePreview({
   template,
 }: {
   template: SceneTemplate;
 }) {
   return (
-    <div className="template-preview" aria-label="所选场景完工预览">
+    <div className="template-preview" aria-hidden="true">
       <Canvas
+        key={template}
         camera={{ position: [8, 6, 9], fov: 35 }}
         onCreated={({ camera }) =>
           camera.lookAt(
@@ -31,18 +44,11 @@ export default function TemplatePreview({
         }
         frameloop="demand"
         dpr={[1, 1.3]}
-        fallback={<span>可在支持 3D 的浏览器中预览</span>}
+        fallback={null}
       >
-        {template === "treehouse" ? (
-          <CabinLighting />
-        ) : template === "pond" ? (
-          <IslandLighting />
-        ) : (
-          <>
-            <ambientLight intensity={2} />
-            <directionalLight position={[4, 8, 5]} intensity={2} />
-          </>
-        )}
+        <WhiteModelMaterial />
+        <hemisphereLight args={["#fff", "#9a9a9a", 1.1]} />
+        <directionalLight position={[-4, 7, 6]} intensity={2.2} />
         {template === "treehouse" ? (
           <group scale={CABIN_WORLD_SCALE} position={[0, CABIN_WORLD_Y, 0]}>
             <CabinScene progress={FULL_CABIN} motionEnabled={false} />
@@ -56,10 +62,9 @@ export default function TemplatePreview({
             paused
           />
         ) : (
-          <IslandScene progress={allModules(1)} animate={false} />
+          <IslandScene showClouds={false} progress={allModules(1)} animate={false} />
         )}
       </Canvas>
-      <span>完工预览 · 项目从初始阶段开始</span>
     </div>
   );
 }

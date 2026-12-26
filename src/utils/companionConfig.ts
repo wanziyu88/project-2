@@ -1,18 +1,17 @@
 export const shapes = [
-  ["star", "星星"],
-  ["round", "圆形"],
-  ["pebble", "卵石"],
-  ["square", "圆角方形"],
-  ["capsule", "胶囊"],
-  ["cloud", "云朵"],
-  ["drop", "水滴"],
+  ["round", "Default"],
+  ["star", "Star"],
+  ["pebble", "Pebble"],
+  ["capsule", "Capsule"],
+  ["cloud", "Cloud"],
+  ["drop", "Droplet"],
 ] as const;
 export type PetShape = (typeof shapes)[number][0];
 export const palette = [
-  ["果冻粉", "#ff7ad1"],
-  ["果冻青", "#02dfca"],
-  ["柠檬黄", "#f3ff4e"],
-  ["珊瑚红", "#ff7e80"],
+  ["Jelly Pink", "#ff7ad1"],
+  ["Jelly Mint", "#02dfca"],
+  ["Lemon", "#f3ff4e"],
+  ["Coral", "#ff7e80"],
 ] as const;
 // Retain saved shapes and outfits while upgrading the previous preset colors.
 const legacyColors: Record<string, string> = {
@@ -25,7 +24,7 @@ const legacyColors: Record<string, string> = {
 export const companionColor = (color: string) => legacyColors[color.toLowerCase()] ?? color;
 export const presets: Record<string, readonly [PetShape, string]> = {
   lin: ["round", palette[0][1]],
-  yu: ["square", palette[3][1]],
+  yu: ["capsule", palette[3][1]],
   chen: ["round", palette[0][1]],
   an: ["pebble", palette[2][1]],
   he: ["cloud", palette[1][1]],
@@ -47,7 +46,12 @@ export const emptyCare = () => ({
   pets: 0,
   feeds: 0,
 });
-export type PetCare = ReturnType<typeof emptyCare>;
+export type PetCare = ReturnType<typeof emptyCare> & {
+  loginDay?: string;
+  forestInteractionDay?: string;
+};
+export const feedingCost = 10;
+export const onlineGoalSeconds = 600;
 export type PetMessage = { id: string; from: string; text: string; at: string };
 export type PetThread = { messages: PetMessage[]; read: number };
 export const threadKey = (projectId: string, peer: string) =>

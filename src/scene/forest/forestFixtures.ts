@@ -7,18 +7,18 @@ import {
 } from "./forestState";
 import type { Impact } from "./forestPresentation";
 const TASKS: [string, string, string, TreeKind, TerrainKind][] = [
-  ["枫眠谷", "完成森林氛围板", "02", "ancient", "moss"],
-  ["枫眠谷", "梳理木屋动线", "04", "pine", "rock"],
-  ["枫眠谷", "整理植物素材库", "07", "fern", "wetland"],
-  ["枫眠谷", "校对交互说明", "10", "birch", "meadow"],
-  ["方寸之间", "确定箱屋配色", "03", "broadleaf", "terrace"],
-  ["方寸之间", "绘制家具布局", "06", "fir", "rock"],
-  ["方寸之间", "整理贴纸图案", "09", "sapling", "moss"],
-  ["方寸之间", "记录组件验收结果", "13", "snag", "humus"],
-  ["椰风屿", "整理海岛参考", "05", "broadleaf", "wetland"],
-  ["椰风屿", "完成地形观察记录", "08", "pine", "terrace"],
-  ["椰风屿", "梳理生物动效清单", "12", "fern", "moss"],
-  ["椰风屿", "归档项目展示内容", "16", "ancient", "meadow"],
+  ["Maple Hollow", "Create a forest mood board", "02", "ancient", "moss"],
+  ["Maple Hollow", "Map paths around the cabin", "04", "pine", "rock"],
+  ["Maple Hollow", "Organize plant assets", "07", "fern", "wetland"],
+  ["Maple Hollow", "Review interaction notes", "10", "birch", "meadow"],
+  ["Pocket House", "Choose a color palette", "03", "broadleaf", "terrace"],
+  ["Pocket House", "Sketch the furniture layout", "06", "fir", "rock"],
+  ["Pocket House", "Organize sticker designs", "09", "sapling", "moss"],
+  ["Pocket House", "Document component review", "13", "snag", "humus"],
+  ["Palm Isle", "Collect island references", "05", "broadleaf", "wetland"],
+  ["Palm Isle", "Document terrain observations", "08", "pine", "terrace"],
+  ["Palm Isle", "List wildlife animations", "12", "fern", "moss"],
+  ["Palm Isle", "Archive the project presentation", "16", "ancient", "meadow"],
 ];
 export function demoTask(index: number): TaskMemoryInput {
   const [projectName, title, day] = TASKS[index % 12];
@@ -26,12 +26,12 @@ export function demoTask(index: number): TaskMemoryInput {
     taskId: `forest-demo-${index + 1}`,
     projectId: `forest-demo-project-${Math.floor((index % 12) / 4)}`,
     projectName,
-    taskTitle: index < 12 ? title : `${title} · 记录 ${index + 1}`,
-    ownerAtCompletion: "林小满",
+    taskTitle: index < 12 ? title : `${title} · Record ${index + 1}`,
+    ownerAtCompletion: "Xiaoman Lin",
     completedAt: `2026-10-${day}T02:00:00.000Z`,
     dateSource: "completed",
     source: "demo",
-    outcome: `${title}已完成，相关素材与结果已整理归档。此内容为独立森林预览的演示成果，不写入主网页。`,
+    outcome: `Demo deliverable for “${title}.” Available only in the standalone forest preview.`,
   };
 }
 let cached: ForestMemory[] | null = null;

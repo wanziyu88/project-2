@@ -646,6 +646,16 @@ export default function Dock({
           tile.style.transform = `translate(${s.vertical ? `${lift}px, 0` : `0, ${lift}px`}) scale(${size / s.base})`;
       });
 
+      const centerItem = s.vertical ? -1 : s.items.findIndex(item => item?.centered);
+      if (centerItem >= 0) {
+        // Compensate when adjacent icons magnify unequally.
+        const imbalance = s.items.reduce((sum, item, index) => {
+          const span = item?.separator ? 1 : entry(index).size;
+          return sum + Math.sign(index - centerItem) * (span + s.gap);
+        }, 0);
+        root.style.setProperty('--dock-center-balance', `${imbalance.toFixed(2)}px`);
+      }
+
       if (moving) raf = requestAnimationFrame(tick);
     };
 

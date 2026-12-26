@@ -297,7 +297,7 @@ export function TreehouseScene({
           task={
             tasks.find(
               (t) => t.assigneeId === m.id && t.status === "in_progress",
-            )?.title || "在这里，一起建设"
+            )?.title || "No active tasks"
           }
         />
       ))}

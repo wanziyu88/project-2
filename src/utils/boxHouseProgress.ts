@@ -33,7 +33,7 @@ export function createBoxHouseConstruction(
     const member =
       members.find((m) => m.id === preferred[id] && !used.has(m.id)) ||
       members.find((m) => !used.has(m.id));
-    if (!member) throw Error("方寸之间需要三位不同的建设伙伴。");
+    if (!member) throw Error("Pocket House requires three distinct teammates.");
     owners[id] = member.id;
     used.add(member.id);
   }

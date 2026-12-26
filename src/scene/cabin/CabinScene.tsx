@@ -22,6 +22,7 @@ import { groundHeight } from "./cabinLayout";
 
 export type CabinSceneProps = {
   progress: CabinProgress;
+  buildInLayers?: boolean;
   motionEnabled?: boolean;
   paused?: boolean;
   palette?: Partial<CabinPalette>;
@@ -82,6 +83,7 @@ function FallingLeaves({ active, color }: { active: boolean; color: string }) {
 /** Pure 3D component: the host owns the canvas, camera, lighting and task data. */
 export function CabinScene({
   progress,
+  buildInLayers = false,
   motionEnabled = true,
   paused = false,
   palette,
@@ -93,8 +95,8 @@ export function CabinScene({
     house = cabinNode(progress.house),
     details = cabinNode(progress.details);
   const model = useMemo(
-    () => buildCabin({ forest, stairs, house, details }, colors),
-    [forest, stairs, house, details, colors],
+    () => buildCabin({ forest, stairs, house, details }, colors, buildInLayers),
+    [forest, stairs, house, details, colors, buildInLayers],
   );
   const spring = useRef<Spring>({ x: 0, z: 0, vx: 0, vz: 0 });
   const mainLean = useRef<CabinDrag>({ x: 0, z: 0 });
@@ -203,23 +205,31 @@ export function CabinScene({
   }, -1);
   return (
     <group name="cabin-scene">
-      <Batches parts={model.terrain} vertexColors />
-      <Batches parts={model.body} />
-      {model.trees.map((tree, i) => (
-        <Batches key={i} parts={tree.parts} />
+      {Object.entries(model.modules).map(([id, parts]) => (
+        <group key={id} userData={{ sceneModule: id }}>
+          <Batches parts={parts} />
+        </group>
       ))}
-      {model.state.wildlifeVisible && model.trees[0] && (
-        <CabinWildlife
-          colors={colors}
-          animate={motionEnabled && model.state.wildlifeMotion}
-          paused={paused}
-          tree={model.trees[0]}
-          lean={mainLean}
-        />
-      )}
-      {model.state.fallingLeaves && (
-        <FallingLeaves active={active} color={colors.apricot} />
-      )}
+      <group userData={{ sceneModule: "forest" }}>
+        <Batches parts={model.terrain} vertexColors />
+        {model.trees.map((tree, i) => (
+          <Batches key={i} parts={tree.parts} />
+        ))}
+      </group>
+      <group userData={{ sceneModule: "details" }}>
+        {model.state.wildlifeVisible && model.trees[0] && (
+          <CabinWildlife
+            colors={colors}
+            animate={motionEnabled && model.state.wildlifeMotion}
+            paused={paused}
+            tree={model.trees[0]}
+            lean={mainLean}
+          />
+        )}
+        {model.state.fallingLeaves && (
+          <FallingLeaves active={active} color={colors.apricot} />
+        )}
+      </group>
     </group>
   );
 }

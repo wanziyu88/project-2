@@ -3,6 +3,7 @@ import { CaretLeft, CaretRight, Plus } from "@phosphor-icons/react";
 import { calendarColor } from "@/utils/calendarColors";
 import { useEffect, useState, type CSSProperties } from "react";
 import type { Task, Workspace, Project } from "@/types";
+import { sceneTaskProgress } from "@/utils/sceneTaskProgress";
 import { validCompletion } from "@/utils/islandProgress";
 import { useAppStore } from "@/store/useAppStore";
 export const dateKey = (d: Date) =>
@@ -25,33 +26,21 @@ export function weekTasks(
       (t.scheduleEnd || t.scheduleStart) >= dateKey(start),
   );
 }
-export function WeeklyProgress({
-  tasks,
-  projects,
-  onOpen,
-}: {
+export function ProjectTaskProgress({ tasks, onOpen }: {
   tasks: Task[];
-  projects: Project[];
   onOpen: () => void;
 }) {
-  const [now, setNow] = useState(new Date());
-  useEffect(() => {
-    const i = setInterval(() => setNow(new Date()), 60000);
-    return () => clearInterval(i);
-  }, []);
-  const all = weekTasks(tasks, projects, now),
-    done = all.filter(validCompletion).length,
-    percent = all.length ? Math.round((done / all.length) * 100) : 0;
+  const { total, completed, percent } = sceneTaskProgress(tasks);
   return (
     <button className="weekly-progress" onClick={onOpen}>
       <span>
-        {all.length ? "本周已完成" : "本周暂无安排"} {done} / {all.length} 项{" "}
+        {total ? `${completed} / ${total} project tasks completed` : "No project tasks"}{" "}
         <b>{percent}%</b>
       </span>
       <progress
-        aria-label="本周待办完成进度"
-        max={all.length || 1}
-        value={done}
+        aria-label="Project task progress"
+        max={total || 1}
+        value={completed}
       />
     </button>
   );
@@ -114,7 +103,7 @@ export function TaskCalendar({
       "--project-color": calendarColor(data.projects, t.projectId),
     }) as CSSProperties;
   const projectName = (t: Task) =>
-    data.projects.find((p) => p.id === t.projectId)?.name || "未知项目";
+    data.projects.find((p) => p.id === t.projectId)?.name || "Unknown Project";
   const row = (t: Task) => (
     <button
       key={t.id}
@@ -130,12 +119,12 @@ export function TaskCalendar({
         {projectName(t)} ·{" "}
         {data.members.find((m) => m.id === t.assigneeId)?.name} ·{" "}
         {t.status === "done"
-          ? "已完成"
+          ? "Completed"
           : t.status === "in_progress"
-            ? "进行中"
-            : "待办"}
+            ? "In Progress"
+            : "To Do"}
         {t.deadline < dateKey(new Date()) && !validCompletion(t)
-          ? " · 已逾期"
+          ? " · Overdue"
           : ""}
       </small>
     </button>
@@ -148,13 +137,13 @@ export function TaskCalendar({
           {cursor.toLocaleDateString("en-US", { month: "long" }).toUpperCase()}{" "}
           <small>{cursor.getFullYear()}</small>
         </strong>
-        <button aria-label="上一期" onClick={() => move(-1)}>
+        <button aria-label="Previous period" onClick={() => move(-1)}>
           <CaretLeft size={18} />
         </button>
-        <button aria-label="下一期" onClick={() => move(1)}>
+        <button aria-label="Next period" onClick={() => move(1)}>
           <CaretRight size={18} />
         </button>
-        <div className="calendar-modes" role="group" aria-label="日历视图">
+        <div className="calendar-modes" role="group" aria-label="Calendar view">
           {[
             ["week", "WEEK"],
             ["month", "MONTH"],
@@ -176,11 +165,11 @@ export function TaskCalendar({
       <div className="calendar-toolbar calendar-filters">
         {personal ? (
           <select
-            aria-label="筛选项目"
+            aria-label="Filter by project"
             value={project}
             onChange={(e) => setProject(e.target.value)}
           >
-            <option value="">全部项目</option>
+            <option value="">All Projects</option>
             {data.projects
               .filter((p) => !p.archived)
               .map((p) => (
@@ -191,11 +180,11 @@ export function TaskCalendar({
           </select>
         ) : (
           <select
-            aria-label="筛选成员"
+            aria-label="Filter by member"
             value={member}
             onChange={(e) => setMember(e.target.value)}
           >
-            <option value="">所有成员</option>
+            <option value="">All Members</option>
             {projectMembers(data.projects.find(p => p.id === ui.projectId), data.members).map((m) => (
               <option key={m.id} value={m.id}>
                 {m.name}
@@ -204,23 +193,23 @@ export function TaskCalendar({
           </select>
         )}
         <select
-          aria-label="筛选状态"
+          aria-label="Filter by status"
           value={status}
           onChange={(e) => setStatus(e.target.value)}
         >
-          <option value="">全部状态</option>
-          <option value="todo">待办</option>
-          <option value="in_progress">进行中</option>
-          <option value="done">已完成</option>
+          <option value="">All Statuses</option>
+          <option value="todo">To Do</option>
+          <option value="in_progress">In Progress</option>
+          <option value="done">Completed</option>
         </select>
         {!personal && (
-          <button onClick={() => onCreate(selected)}>新增待办</button>
+          <button onClick={() => onCreate(selected)}>New Task</button>
         )}
       </div>
       {mode !== "day" && (
         <div className={`calendar-grid calendar-${mode}`}>
-          {"一二三四五六日".split("").map((x) => (
-            <b key={x}>周{x}</b>
+          {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((x) => (
+            <b key={x}>{x}</b>
           ))}
           {dates.map((d) => {
             const key = dateKey(d),
@@ -232,17 +221,17 @@ export function TaskCalendar({
               >
                 <button
                   className="calendar-date"
-                  aria-label={`${key} ${items.length}项待办`}
+                  aria-label={`${key} ${items.length} tasks`}
                   aria-pressed={selected === key}
                   onClick={() => {
                     setSelected(key);
                   }}
                 >
                   {d.getDate()}
-                  {key === dateKey(new Date()) && <small> 今天</small>}
+                  {key === dateKey(new Date()) && <small> Today</small>}
                 </button>
                 <span className="calendar-mobile-count" aria-hidden="true">
-                  {items.length ? `${items.length} 项` : ""}
+                  {items.length ? `${items.length}` : ""}
                 </span>
                 {items.slice(0, 3).map((t) => (
                   <button
@@ -267,7 +256,7 @@ export function TaskCalendar({
                       setMode("day");
                     }}
                   >
-                    另有 {items.length - 3} 项
+                    +{items.length - 3} more
                   </button>
                 )}
               </div>
@@ -278,16 +267,16 @@ export function TaskCalendar({
       <div className="calendar-agenda" aria-live="polite">
         <h3>{selected}</h3>
         {daily.map(row)}
-        {!daily.length && <p className="muted">当天暂无安排</p>}
+        {!daily.length && <p className="muted">No tasks scheduled</p>}
       </div>
       {personal && (
         <button
           className="calendar-add"
-          aria-label="新增待办"
-          title={`在 ${selected} 新增待办`}
+          aria-label="New Task"
           onClick={() => onCreate(selected)}
         >
           <Plus size={30} />
+          <span className="calendar-add-hint" aria-hidden="true">New Task</span>
         </button>
       )}
     </div>

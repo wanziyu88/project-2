@@ -7,11 +7,12 @@ type UI = {
   projectId: string;
   scope: "team" | "mine";
   taskId: string | null;
+  taskMode: "details" | "deliverable";
   creatingTask: boolean;
   setView: (view: View) => void;
   setProject: (id: string) => void;
   setScope: (scope: "team" | "mine") => void;
-  openTask: (id: string | null) => void;
+  openTask: (id: string | null, mode?: UI["taskMode"]) => void;
   setCreatingTask: (open: boolean) => void;
 };
 export const useAppStore = create<UI>((set) => ({
@@ -21,11 +22,12 @@ export const useAppStore = create<UI>((set) => ({
   projectId: "sprout",
   scope: "mine",
   taskId: null,
+  taskMode: "details",
   creatingTask: false,
   setView: (view) => set({ view }),
   setProject: (projectId) =>
     set({ projectId, space: "team", scope: "team", view: "overview" }),
   setScope: (scope) => set({ scope }),
-  openTask: (taskId) => set({ taskId }),
+  openTask: (taskId, taskMode = "details") => set({ taskId, taskMode }),
   setCreatingTask: (creatingTask) => set({ creatingTask }),
 }));

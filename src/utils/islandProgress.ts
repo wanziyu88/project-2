@@ -85,7 +85,7 @@ export function createIslandConstruction(
     const choice =
       members.find((m) => m.id === preferred[id] && !used.has(m.id)) ||
       members.find((m) => !used.has(m.id));
-    if (!choice) throw Error("椰风屿需要五位不同的建设伙伴。");
+    if (!choice) throw Error("Palm Isle requires five distinct teammates.");
     owners[id] = choice.id;
     used.add(choice.id);
   }

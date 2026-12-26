@@ -4,6 +4,7 @@ type DockItem = {
   icon: ReactNode;
   label: string;
   className?: string;
+  centered?: boolean;
   onClick: () => void;
   buttonProps?: ButtonHTMLAttributes<HTMLButtonElement>;
   buttonRef?: (button: HTMLButtonElement | null) => void;

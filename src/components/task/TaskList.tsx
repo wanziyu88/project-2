@@ -12,7 +12,8 @@ import {
 import type { Task, Member, Status, Project } from "@/types";
 import { useAppStore } from "@/store/useAppStore";
 import { Avatar } from "../Avatar";
-const statusLabels = { todo: "待开始", in_progress: "进行中", done: "已完成" };
+const shortDueDate = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" });
+const statusLabels = { todo: "To Do", in_progress: "In Progress", done: "Completed" };
 export function TaskList({
   tasks,
   members,
@@ -66,22 +67,22 @@ export function TaskList({
             {scope === "mine" &&
               `${projects.find((p) => p.id === t.projectId)?.name || ""} · `}
             {t.weight === 3 ? "Large" : t.weight === 2 ? "Medium" : "Small"} ·
-            权重 {t.weight}
+            Effort {t.weight}
           </small>
         </span>
         <span className={`priority ${t.priority}`}>
           <i />
           {t.priority === "high"
-            ? "高优先级"
+            ? "High Priority"
             : t.priority === "medium"
-              ? "中优先级"
-              : "低优先级"}
+              ? "Medium Priority"
+              : "Low Priority"}
         </span>
         <span className={`status-pill ${t.status}`}>
           {statusLabels[t.status]}
         </span>
         <span className="task-date">
-          {t.deadline.slice(5).replace("-", "月")}日
+          {t.deadline && shortDueDate.format(new Date(`${t.deadline}T00:00:00`))}
         </span>
         <Avatar member={member} small />
       </button>
@@ -92,26 +93,25 @@ export function TaskList({
       <div className="section-heading">
         <div>
           <h2>
-            {compact ? "接下来，一起推进" : "任务空间"}
+            {compact ? "My Tasks" : "Task List"}
             <span className="count">{shown.length}</span>
           </h2>
-          {compact && <p>把想法变成行动，让每一步都留下痕迹。</p>}
           {!compact && scope === "mine" && (
             <p>
               {ui.space === "personal"
-                ? "汇总所有团队与项目中，由你负责的任务。"
-                : "当前项目中，由你负责的任务。"}
+                ? "Tasks assigned to you across all projects"
+                : "Tasks assigned to you in this project"}
             </p>
           )}
         </div>
         {compact ? (
           <button className="text-button" onClick={() => ui.setView("tasks")}>
-            全部任务 <ArrowUpRight size={16} />
+            All Tasks <ArrowUpRight size={16} />
           </button>
         ) : (
           <button className="primary-button" onClick={createTask}>
             <Plus size={16} />
-            新建任务
+            New Task
           </button>
         )}
       </div>
@@ -120,8 +120,8 @@ export function TaskList({
           <label className="search">
             <MagnifyingGlass size={17} />
             <input
-              aria-label="搜索任务"
-              placeholder="搜索任务名称…"
+              aria-label="Search tasks"
+              placeholder="Search by task name…"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
@@ -129,11 +129,11 @@ export function TaskList({
           <label className="filter">
             <FunnelSimple size={16} />
             <select
-              aria-label="筛选任务状态"
+              aria-label="Filter by status"
               value={status}
               onChange={(e) => setStatus(e.target.value)}
             >
-              <option value="all">全部状态</option>
+              <option value="all">All Statuses</option>
               {Object.entries(statusLabels).map(([k, v]) => (
                 <option key={k} value={k}>
                   {v}
@@ -144,14 +144,14 @@ export function TaskList({
           <div className="view-switch">
             <button
               className={layout === "list" ? "selected" : ""}
-              aria-label="列表视图"
+              aria-label="List view"
               onClick={() => setLayout("list")}
             >
               <List size={18} />
             </button>
             <button
               className={layout === "kanban" ? "selected" : ""}
-              aria-label="看板视图"
+              aria-label="Board view"
               onClick={() => setLayout("kanban")}
             >
               <Kanban size={18} />
@@ -179,8 +179,8 @@ export function TaskList({
           ) : (
             <div className="empty-state">
               <Check size={28} />
-              <h3>这里暂时没有任务</h3>
-              <p>试试调整筛选，或创建一个新的小目标。</p>
+              <h3>No tasks yet</h3>
+              <p>Try a different filter or create a task.</p>
             </div>
           )}
         </div>
@@ -195,7 +195,7 @@ export function TaskList({
               </h3>
               {filtered.filter((t) => t.status === s).map(row)}
               {!filtered.some((t) => t.status === s) && (
-                <p className="empty-column">还没有任务</p>
+                <p className="empty-column">No tasks yet</p>
               )}
             </div>
           ))}
@@ -204,7 +204,7 @@ export function TaskList({
       {compact && (
         <button className="quick-add" onClick={createTask}>
           <Plus size={16} />
-          添加一个小目标
+          New Task
         </button>
       )}
     </section>

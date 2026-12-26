@@ -9,20 +9,25 @@ import { CabinScene } from "./cabin/CabinScene";
 import { CabinLighting } from "./cabin/CabinLighting";
 import { CabinDragInput } from "./cabin/CabinDragInput";
 import { CABIN_WORLD_SCALE, CABIN_WORLD_Y } from "./cabin/cabinIntegration";
-import { builtCabinProgress } from "@/utils/cabinProgress";
 import type { CabinDrag } from "./cabin/treeMotion";
 import { BoxHouseScene } from "./boxhouse/BoxHouseScene";
-import { builtBoxHouseProgress } from "@/utils/boxHouseProgress";
-import { resolveProgress as resolveBoxHouse } from "./boxhouse/boxHouseConfig";
 import { IslandScene } from "./island/IslandScene";
 import { IslandInteraction } from "./island/IslandInteraction";
 import { IslandLighting } from "./island/IslandLighting";
-import { builtIslandProgress } from "@/utils/islandProgress";
 import { useSceneMotion } from "./useSceneMotion";
 import { SceneResidents } from "./SceneResidents";
 import { sceneConfig } from "./sceneConfig";
 import { CityScene } from "./CityScene";
 import { cityStages, CURRENT_USER_ID } from "@/utils/personalProgress";
+import {
+  sceneModuleProgress,
+  sceneTaskProgress,
+} from "@/utils/sceneTaskProgress";
+import { ModuleSilhouettes } from "./ModuleSilhouettes";
+import { FULL_CABIN } from "./cabin/cabinState";
+import { allModules as boxModules } from "./boxhouse/boxHouseConfig";
+import { allModules as islandModules } from "./island/islandConfig";
+
 class Boundary extends Component<{ children: ReactNode }, { error: boolean }> {
   state = { error: false };
   static getDerivedStateFromError() {
@@ -31,8 +36,9 @@ class Boundary extends Component<{ children: ReactNode }, { error: boolean }> {
   render() {
     return this.state.error ? (
       <div className="world-fallback">
-        3D 暂时不可用，任务与成果仍可从边缘入口打开。
-        <button onClick={() => location.reload()}>重新加载</button>
+        Couldn't load the scene. Tasks and deliverables are still available from
+        the toolbar.
+        <button onClick={() => location.reload()}>Reload</button>
       </div>
     ) : (
       this.props.children
@@ -112,7 +118,7 @@ export default function WorldCanvas({
     if (
       a?.id !== previousActivity.current &&
       a?.projectId === project?.id &&
-      /提交成果|一起解锁/.test(a.text)
+      /Submitted and completed|Marked complete|Stage unlocked/.test(a.text)
     ) {
       setCelebrating(a.memberId);
       const t = setTimeout(() => setCelebrating(null), 3000);
@@ -126,21 +132,25 @@ export default function WorldCanvas({
   const island = !personal && template === "pond";
   const boxHouse = !personal && template === "dollhouse";
   const cabin = !personal && template === "treehouse";
-  const cabinProgress = builtCabinProgress(project),
-    cabinDrag = useRef<CabinDrag>({ x: 0, z: 0 });
-  const boxProgress = builtBoxHouseProgress(project);
-  const islandProgress = builtIslandProgress(project);
+  const cabinDrag = useRef<CabinDrag>({ x: 0, z: 0 });
   const animate = useSceneMotion();
+  const progress = sceneModuleProgress(project, tasks);
+  const waterStarted = (progress.water ?? 0) > 0;
+  const pending =
+    !personal &&
+    (Object.keys(progress).length === 0 ||
+      Object.values(progress).some((value) => value !== 1));
   return (
     <div
       className="world-canvas"
       data-template={personal ? "city" : template}
       data-stage={stage}
-      data-boxhouse-progress={
-        boxHouse ? JSON.stringify(boxProgress) : undefined
+      data-scene-progress={
+        !personal ? sceneTaskProgress(tasks).percent : undefined
       }
-      data-island-progress={island ? JSON.stringify(islandProgress) : undefined}
-      data-cabin-progress={cabin ? JSON.stringify(cabinProgress) : undefined}
+      data-boxhouse-progress={boxHouse ? JSON.stringify(progress) : undefined}
+      data-island-progress={island ? JSON.stringify(progress) : undefined}
+      data-cabin-progress={cabin ? JSON.stringify(progress) : undefined}
     >
       <Boundary>
         <Canvas
@@ -152,11 +162,12 @@ export default function WorldCanvas({
           gl={{ antialias: true, alpha: true }}
           fallback={
             <div className="world-fallback">
-              当前浏览器不支持 3D。任务与成果仍可正常使用。
+              3D is unavailable. Use the toolbar to open tasks and deliverables.
             </div>
           }
         >
           <FixedVisualSize />
+          {pending && <ModuleSilhouettes progress={progress} />}
           {cabin ? (
             <CabinLighting />
           ) : island ? (
@@ -185,7 +196,8 @@ export default function WorldCanvas({
             <group scale={CABIN_WORLD_SCALE} position={[0, CABIN_WORLD_Y, 0]}>
               <CabinDragInput drag={cabinDrag.current} />
               <CabinScene
-                progress={cabinProgress}
+                progress={FULL_CABIN}
+                buildInLayers
                 drag={cabinDrag.current}
                 motionEnabled={animate || document.hidden}
                 paused={document.hidden}
@@ -194,7 +206,7 @@ export default function WorldCanvas({
           ) : template === "dollhouse" ? (
             <group position={[0, -0.85, 0]}>
               <BoxHouseScene
-                progress={boxProgress}
+                progress={boxModules(1)}
                 open={boxOpen}
                 onOpenChange={setBoxOpen}
                 motionEnabled={animate}
@@ -204,8 +216,12 @@ export default function WorldCanvas({
               />
             </group>
           ) : (
-            <IslandInteraction enabled={animate && islandProgress.water >= 0.3}>
-              <IslandScene progress={islandProgress} animate={animate} />
+            <IslandInteraction enabled={animate && waterStarted}>
+              <IslandScene
+                progress={islandModules(1)}
+                animate={animate}
+                showClouds={progress.details === 1}
+              />
             </IslandInteraction>
           )}
           <SceneResidents
@@ -220,7 +236,7 @@ export default function WorldCanvas({
             project={!personal ? project : undefined}
             animate={animate}
           />
-          {!island && (
+          {!island && !pending && (
             <ContactShadows
               position={[0, -0.91, 0]}
               opacity={0.25}
@@ -240,19 +256,9 @@ export default function WorldCanvas({
           />
         </Canvas>
       </Boundary>
-      {boxHouse && resolveBoxHouse(boxProgress).canToggle && (
-        <button
-          className="boxhouse-toggle"
-          disabled={boxBusy}
-          onClick={() => setBoxOpen((value) => !value)}
-          aria-label={boxOpen ? "合上方寸之间" : "打开方寸之间"}
-        >
-          {boxBusy ? "正在开合…" : boxOpen ? "合上箱屋" : "打开箱屋"}
-        </button>
-      )}
       {!island && !boxHouse && !cabin && (building || working) && (
         <div className="build-notice" role="status">
-          {personal ? "城市建设中" : "一起建设中"} ·{" "}
+          {personal ? "Building the city" : "Build Progress"} ·{" "}
           {personal ? cityStages[stage] : sceneConfig[template].stages[stage]}
         </div>
       )}

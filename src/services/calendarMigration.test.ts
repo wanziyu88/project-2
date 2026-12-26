@@ -1,12 +1,13 @@
 import { it, expect } from "vitest";
 import { createSeed } from "./seed";
-import { ensureScenePresets } from "./scenePresets";
+import { ensureScenePresets, upgradeDemoProjects } from "./scenePresets";
 import { migrateCalendar } from "./calendarMigration";
 import { progressOf } from "@/utils/progress";
 import { weekTasks } from "@/components/task/TaskCalendar";
-it("calendar demo migration is stable and creates 12 memories with correct team ratios", () => {
+it("calendar migration schedules the preset tasks without padding team progress", () => {
   const w = createSeed();
   ensureScenePresets(w);
+  upgradeDemoProjects(w);
   migrateCalendar(w);
   expect(w.forestMemories?.lin).toHaveLength(12);
   expect(
@@ -15,7 +16,9 @@ it("calendar demo migration is stable and creates 12 memories with correct team 
       .map(
         (p) => progressOf(w.tasks.filter((t) => t.projectId === p.id)).percent,
       ),
-  ).toEqual([80, 65, 75]);
+  ).toEqual([48, 48, 48]);
+  expect(w.tasks.filter(t => !w.projects.find(p => p.id === t.projectId)?.archived)).toHaveLength(36);
+  expect(w.tasks[0].scheduleStart).toBeDefined();
   const snapshot = structuredClone(w);
   migrateCalendar(w);
   expect(w).toEqual(snapshot);

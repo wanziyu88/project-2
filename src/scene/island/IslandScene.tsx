@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { Suspense, useEffect, useMemo } from "react";
 import { Line, RoundedBox } from "@react-three/drei";
 import {
   BufferGeometry,
@@ -520,7 +520,15 @@ function Palms({ node }: { node: IslandNode }) {
   );
 }
 
-function Details({ node, animate }: { node: IslandNode; animate: boolean }) {
+function Details({
+  node,
+  animate,
+  showClouds,
+}: {
+  node: IslandNode;
+  animate: boolean;
+  showClouds: boolean;
+}) {
   return (
     <group name="island-details">
       <Rock at={[-1.55, 0.27, 0.5]} scale={[1, 0.7, 0.9]} />
@@ -547,7 +555,11 @@ function Details({ node, animate }: { node: IslandNode; animate: boolean }) {
       )}
       {node >= 0.6 && (
         <>
-          <CloudLayer animate={animate} lush={node === 1} />
+          {showClouds && (
+            <Suspense fallback={null}>
+              <CloudLayer animate={animate} lush={node === 1} />
+            </Suspense>
+          )}
           <BeachTowel />
         </>
       )}
@@ -586,7 +598,9 @@ export function IslandScene({
   progress,
   animate = true,
   onRipple,
+  showClouds = true,
 }: {
+  showClouds?: boolean;
   progress: IslandProgress;
   animate?: boolean;
   onRipple?: (active: boolean) => void;
@@ -599,15 +613,29 @@ export function IslandScene({
         onPointerDown={() => {}}
         onPointerMove={() => {}}
       >
-        <Beach node={progress.beach} />
-        <House node={progress.house} />
-        <Palms node={progress.palms} />
-        <Details node={progress.details} animate={animate} />
-        <IslandWater
-          node={progress.water}
-          animate={animate}
-          onRipple={onRipple}
-        />
+        <group userData={{ sceneModule: "beach" }}>
+          <Beach node={progress.beach} />
+        </group>
+        <group userData={{ sceneModule: "house" }}>
+          <House node={progress.house} />
+        </group>
+        <group userData={{ sceneModule: "palms" }}>
+          <Palms node={progress.palms} />
+        </group>
+        <group userData={{ sceneModule: "details" }}>
+          <Details
+            node={progress.details}
+            animate={animate}
+            showClouds={showClouds}
+          />
+        </group>
+        <group userData={{ sceneModule: "water" }}>
+          <IslandWater
+            node={progress.water}
+            animate={animate}
+            onRipple={onRipple}
+          />
+        </group>
       </group>
     </IslandMaterials>
   );

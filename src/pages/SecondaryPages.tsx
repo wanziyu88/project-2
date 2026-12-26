@@ -28,14 +28,14 @@ export function DeliverablesPage({
     <section className="content-panel">
       <div className="section-heading">
         <div>
-          <h2>{projects ? "我的成果收藏" : "每一份成果，都值得被看见"}</h2>
+          <h2>{projects ? "My Deliverables" : "Team Deliverables"}</h2>
           <p>
             {projects
-              ? "来自各团队项目中由你负责的任务。"
-              : "一起积累的想法、设计和作品。"}
+              ? "Your submissions across all projects"
+              : "Submissions for this project"}
           </p>
         </div>
-        <span className="count">{entries.length} 份成果</span>
+        <span className="count">{entries.length}</span>
       </div>
       <div className="deliverables-grid">
         {entries.map(({ task, deliverable: d }) => (
@@ -59,7 +59,7 @@ export function DeliverablesPage({
                 target="_blank"
                 rel="noreferrer"
               >
-                打开成果链接 <ArrowSquareOut size={16} />
+                Open deliverable <ArrowSquareOut size={16} />
               </a>
             ) : (
               <button
@@ -70,7 +70,7 @@ export function DeliverablesPage({
                   )
                 }
               >
-                下载成果 <DownloadSimple size={16} />
+                Download deliverable <DownloadSimple size={16} />
               </button>
             )}
             <footer>
@@ -79,7 +79,7 @@ export function DeliverablesPage({
                 small
               />
               <span>{members.find((m) => m.id === task.assigneeId)!.name}</span>
-              <time>{new Date(d.createdAt).toLocaleDateString("zh-CN")}</time>
+              <time>{new Date(d.createdAt).toLocaleDateString("en-US")}</time>
             </footer>
           </article>
         ))}
@@ -87,8 +87,8 @@ export function DeliverablesPage({
       {!entries.length && (
         <div className="empty-state">
           <FileText size={36} />
-          <h3>第一个成果，等你来分享</h3>
-          <p>打开任务并提交成果，它就会出现在这里。</p>
+          <h3>No deliverables yet</h3>
+          <p>Submit a deliverable from Task Details.</p>
         </div>
       )}
     </section>
@@ -107,8 +107,7 @@ export function MembersPage({
     <section className="content-panel">
       <div className="section-heading">
         <div>
-          <h2>不同的我们，一起创造</h2>
-          <p>每个人都有自己的节奏，每份贡献都很重要。</p>
+          <h2>Members & Contributions</h2>
         </div>
         <Users size={24} />
       </div>
@@ -120,13 +119,13 @@ export function MembersPage({
               <Avatar member={m} />
               <h3>
                 {m.name}
-                {m.id === "lin" ? " · 我" : ""}
+                {m.id === "lin" ? " · You" : ""}
               </h3>
               <p>{m.role}</p>
               {project &&
                 (project.sceneTemplate || "treehouse") === "treehouse" && (
                   <p>
-                    负责建设 ·{" "}
+                    Assigned Module ·{" "}
                     {
                       CABIN_COPY[
                         CABIN_MODULES.find(
@@ -139,20 +138,20 @@ export function MembersPage({
                 )}
               {project?.sceneTemplate === "pond" && (
                 <p>
-                  负责建设 ·{" "}
+                  Assigned Module ·{" "}
                   {MODULES.find(
                     (module) =>
                       project.islandConstruction?.owners[module.id] === m.id,
-                  )?.name || "待确认"}
+                  )?.name || "Unassigned"}
                 </p>
               )}
               {project?.sceneTemplate === "dollhouse" && (
                 <p>
-                  负责建设 ·{" "}
+                  Assigned Module ·{" "}
                   {BOX_MODULES.find(
                     (module) =>
                       project.boxHouseConstruction?.owners[module.id] === m.id,
-                  )?.name || "待确认"}
+                  )?.name || "Unassigned"}
                 </p>
               )}
               <div className="member-stats">
@@ -160,26 +159,22 @@ export function MembersPage({
                   <strong>
                     {mine.filter((t) => t.status === "done").length}
                   </strong>
-                  已完成任务
+                  Tasks Completed
                 </span>
                 <span>
                   <strong>
                     {mine.reduce((n, t) => n + t.deliverables.length, 0)}
                   </strong>
-                  已分享成果
+                  Submitted Deliverables
                 </span>
               </div>
               <div className="member-current">
                 {mine.find((t) => t.status === "in_progress")?.title ||
-                  "暂时没有进行中的任务"}
+                  "No active tasks"}
               </div>
             </article>
           );
         })}
-      </div>
-      <div className="info-note">
-        当前为本地演示，以上为示例成员。真实团队邀请和多人同步将在接入 Supabase
-        后开放。
       </div>
     </section>
   );

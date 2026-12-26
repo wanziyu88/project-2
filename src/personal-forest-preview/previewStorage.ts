@@ -112,7 +112,7 @@ export function loadPreview(
           if (!storage.setItem)
             return {
               state: { records: v.records, mode: v.mode },
-              warning: "旧预览存档需要备份后升级，当前只读显示。",
+              warning: "Preview data needs a backup before it can be upgraded. Showing a read-only preview.",
               writable: false,
             };
           if (!storage.getItem(FOREST_BACKUP_KEY))
@@ -135,7 +135,7 @@ export function loadPreview(
           return {
             state: { records: v.records, mode: v.mode },
             warning:
-              "旧预览存档暂时无法备份或升级，当前只读显示，原记录已保留。",
+              "Couldn't back up or upgrade the preview. Showing saved data in read-only mode.",
             writable: false,
           };
         }
@@ -154,7 +154,7 @@ export function loadPreview(
   } catch {
     return {
       state: { records: createForestFixtures(), mode: "sample" },
-      warning: "预览存档暂时无法读取，正在显示临时样例；原存档已保留。",
+      warning: "Couldn't read the saved preview. Showing temporary demo data.",
       writable: false,
     };
   }

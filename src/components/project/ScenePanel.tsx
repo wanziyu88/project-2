@@ -37,24 +37,24 @@ export function ScenePanel({
         <div>
           <span className="eyebrow">
             <span className="live-dot" />
-            一起建设中
+            Build Progress
           </span>
-          <h2>我们的林间小屋</h2>
-          <p>每完成一个任务，这里就多一份属于我们的印记。</p>
+          <h2>Woodland Cabin</h2>
+          <p>Complete tasks with deliverables to build the scene.</p>
         </div>
         <button
           className="secondary-button"
           onClick={() => setCustomize(!customize)}
         >
           <PaintBrush size={16} />
-          装饰小屋
+          Customize Cabin
         </button>
       </div>
       <Suspense
         fallback={
           <div className="scene-loading">
             <Tree size={38} />
-            <span>正在走进我们的小世界…</span>
+            <span>Loading scene…</span>
           </div>
         }
       >
@@ -69,14 +69,14 @@ export function ScenePanel({
         <div className="customize-panel">
           <div>
             <strong>
-              {unlocked ? "你的专属部分 · 树屋屋顶" : "屋顶装饰尚未解锁"}
+              {unlocked ? "Your Scene Part · Treehouse Roof" : "Roof customization locked"}
             </strong>
             <p>
               {unlocked
-                ? "挑一个喜欢的颜色，留下你的创作痕迹。"
-                : "完成自己的一项任务并提交成果，即可解锁。"}
+                ? "Choose a roof color."
+                : "Complete one of your assigned tasks with a deliverable to unlock."}
               {project.sceneStage < 4 && unlocked
-                ? " 屋顶将在外观阶段出现。"
+                ? " The roof appears at the Exterior stage."
                 : ""}
             </p>
           </div>
@@ -86,12 +86,12 @@ export function ScenePanel({
                 (color) => (
                   <button
                     key={color}
-                    aria-label={`屋顶颜色 ${color}`}
+                    aria-label={`Roof color ${color}`}
                     style={{ background: color }}
                     onClick={() => {
                       try {
                         workspaceService.customize(project.id, "lin", color);
-                        toast.success("屋顶颜色已保存");
+                        toast.success("Roof color saved.");
                       } catch (e) {
                         toast.error((e as Error).message);
                       }
@@ -116,7 +116,7 @@ export function ScenePanel({
         <div className="stage-details">
           <div>
             <strong>{stages[project.sceneStage]}</strong>
-            <span>阶段 {project.sceneStage + 1} / 8</span>
+            <span>Stage {project.sceneStage + 1} of 8</span>
           </div>
           <div className="stage-track">
             {stages.map((s, i) => (
@@ -129,14 +129,14 @@ export function ScenePanel({
           </div>
           <p>
             {project.sceneStage === 7
-              ? "所有任务都留下了成果，这是我们一起完成的作品。"
-              : `下一站：${stages[project.sceneStage + 1]} · 达到 ${Math.ceil(((project.sceneStage + 1) / 7) * 100)}% 项目进度解锁`}
+              ? "Scene complete."
+              : `Next: ${stages[project.sceneStage + 1]} · Unlocks at ${Math.ceil(((project.sceneStage + 1) / 7) * 100)}% progress`}
           </p>
         </div>
         {!full && (
           <button
             className="icon-button"
-            aria-label="查看完整场景"
+            aria-label="View Full Scene"
             onClick={() => ui.setView("scene")}
           >
             <ArrowUpRight size={20} />

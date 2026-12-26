@@ -17,6 +17,10 @@ function seed() {
     w.members,
   );
   ensureScenePresets(w);
+  for (const project of w.projects) {
+    const completed = w.tasks.find(task => task.projectId === project.id && task.status === "done")!;
+    w.tasks.push({ ...completed, id: `calendar-demo-${project.id}-0`, assigneeId: "yu" });
+  }
   migrateCalendar(w);
   return w;
 }
@@ -30,14 +34,10 @@ function construction(p: Project) {
 it("repairs stale nodes, unblocks demo primary modules and preserves percentages and forest", () => {
   const w = seed(),
     memories = structuredClone(w.forestMemories!.lin);
+  const percentage = (project: Project) => progressOf(w.tasks.filter(t => t.projectId === project.id)).percent;
+  const initial = w.projects.map(percentage);
   migrateConstruction(w);
-  expect(
-    w.projects
-      .filter((p) => !p.archived)
-      .map(
-        (p) => progressOf(w.tasks.filter((t) => t.projectId === p.id)).percent,
-      ),
-  ).toEqual([80, 65, 75]);
+  expect(w.projects.map(percentage)).toEqual(initial);
   expect(w.forestMemories!.lin).toEqual(memories);
   expect(
     resolveCabin(w.projects[0].cabinConstruction!.built).house,

@@ -35,14 +35,14 @@ export function WorldProgress({
     <div className="world-progress">
       <div className="progress-summary">
         <div>
-          <span>当前任务进度</span>
+          <span>Task Progress</span>
           <strong>
             {progress.percent}
             <small>%</small>
           </strong>
         </div>
         <div>
-          <span>已建成阶段</span>
+          <span>Build Stage</span>
           <strong>
             {stage + 1}
             <small> / {config.stages.length}</small>
@@ -55,25 +55,26 @@ export function WorldProgress({
           <li key={s} className={i <= stage ? "built" : ""}>
             <span>{i <= stage ? <Check size={12} /> : i + 1}</span>
             {s}
-            {i === stage && <small>现在</small>}
+            {i === stage && <small>Current Stage</small>}
           </li>
         ))}
       </ol>
       <p className="form-help">
         {stage === config.stages.length - 1
-          ? "场景已建成，属于你们的成果会一直留在这里。"
-          : `下一阶段在有效完成任务、进度达到 ${Math.ceil(((stage + 1) / (config.stages.length - 1)) * 100)}% 时解锁。新增任务不会拆回场景。`}
+          ? "Scene complete."
+          : `Unlock the next stage at ${Math.ceil(((stage + 1) / (config.stages.length - 1)) * 100)}% progress. New tasks don't reset unlocked stages.`}
       </p>
       <div className="world-decoration">
         <h3>
-          {unlocked ? "你的专属部分" : "装饰尚未解锁"} · {config.part}
+          {unlocked ? "Your Scene Part" : "Customization locked"} ·{" "}
+          {config.part}
         </h3>
         <p>
           {unlocked
-            ? "选择颜色，留下你的创作痕迹。"
-            : "完成自己的一项任务并提交成果后解锁。"}
+            ? "Choose a color."
+            : "Complete an assigned task with a deliverable to unlock."}
           {stage < config.partStage
-            ? ` 部件将在第 ${config.partStage + 1} 阶段出现。`
+            ? ` Your part appears at stage ${config.partStage + 1}.`
             : ""}
         </p>
         {unlocked ? (
@@ -83,12 +84,12 @@ export function WorldProgress({
                 <button
                   key={c}
                   style={{ background: c }}
-                  aria-label={`构件颜色 ${c}`}
+                  aria-label={`Part color ${c}`}
                   aria-pressed={(project.colors.lin || config.color) === c}
                   onClick={() => {
                     try {
                       workspaceService.customize(project.id, "lin", c);
-                      toast.success("场景颜色已保存");
+                      toast.success("Scene color saved.");
                     } catch (e) {
                       toast.error((e as Error).message);
                     }

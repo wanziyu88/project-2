@@ -2,14 +2,14 @@ import type { Task, SceneTemplate } from "@/types";
 import { sceneConfig } from "@/scene/sceneConfig";
 import { validCompletion } from "./islandProgress";
 export const stages = [
-  "发现一片空地",
-  "准备建设木材",
-  "搭起树屋框架",
-  "铺设木板",
-  "完成树屋外观",
-  "布置温暖家具",
-  "迎接森林伙伴",
-  "我们的树屋完工啦",
+  "Site Planning",
+  "Materials",
+  "Treehouse Frame",
+  "Decking",
+  "Exterior",
+  "Furnishings",
+  "Woodland Details",
+  "Treehouse Complete",
 ];
 export function progressOf(
   tasks: Task[],
@@ -44,10 +44,10 @@ export function relativeTime(date: string) {
     Math.floor((Date.now() - new Date(date).getTime()) / 60000),
   );
   return min < 1
-    ? "刚刚"
+    ? "Just now"
     : min < 60
-      ? `${min} 分钟前`
+      ? `${min} min ago`
       : min < 1440
-        ? `${Math.floor(min / 60)} 小时前`
-        : `${Math.floor(min / 1440)} 天前`;
+        ? `${Math.floor(min / 60)} hr ago`
+        : `${Math.floor(min / 1440)} d ago`;
 }

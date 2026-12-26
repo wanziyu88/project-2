@@ -35,6 +35,7 @@ import {
   INITIAL_VIEW,
   type CameraCommand,
   type ForestView,
+  type ForestTreeHover,
 } from "../scene/forest/ForestCamera";
 import {
   appendMemory,
@@ -43,8 +44,6 @@ import {
   intersectsForestView,
   memoryDate,
   plotCenter,
-  TREE_NAMES,
-  TERRAIN_NAMES,
   type ForestMemory,
 } from "../scene/forest/forestState";
 import { createForestFixtures, demoTask } from "../scene/forest/forestFixtures";
@@ -62,6 +61,7 @@ import {
 } from "../scene/forest/forestPresentation";
 import { useSceneMotion } from "../scene/useSceneMotion";
 import { ForestMemoryWheel } from "./ForestMemoryWheel";
+import { ForestMemoryImage } from "./ForestMemoryImage";
 import "./forest-preview.css";
 
 class ForestBoundary extends Component<
@@ -76,9 +76,9 @@ class ForestBoundary extends Component<
     return this.state.failed ? (
       <div className="forest-error">
         <Tree size={36} />
-        <h2>森林暂时无法显示</h2>
-        <p>任务记录仍可从右上角查看，请刷新重试。</p>
-        <button onClick={() => location.reload()}>重新加载场景</button>
+        <h2>Couldn't load the forest</h2>
+        <p>Open your task history or reload the scene.</p>
+        <button onClick={() => location.reload()}>Reload Scene</button>
       </div>
     ) : (
       this.props.children
@@ -91,7 +91,7 @@ function load() {
   } catch {
     return {
       state: { records: createForestFixtures(), mode: "sample" as const },
-      warning: "浏览器暂时无法保存，当前使用临时样例。",
+      warning: "Local storage is unavailable. This preview is temporary.",
       writable: false,
     };
   }
@@ -108,6 +108,7 @@ export default function ForestPreview({
   workspaceRecords = [],
   onRecordsChange,
   onCreateTask,
+  onPetInteraction,
   reset = 0,
 }: {
   embedded?: boolean;
@@ -116,6 +117,7 @@ export default function ForestPreview({
   workspaceRecords?: ForestMemory[];
   onRecordsChange?: (records: ForestMemory[]) => void;
   onCreateTask?: () => void;
+  onPetInteraction?: () => void;
   reset?: number;
 }) {
   const [exploreHintVisible, setExploreHintVisible] = useState(true);
@@ -136,6 +138,7 @@ export default function ForestPreview({
     [toolsOpen, setToolsOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null),
     [hoveredId, setHoveredId] = useState<string | null>(null),
+    [treeHover, setTreeHover] = useState<ForestTreeHover | null>(null),
     [bornId, setBornId] = useState<string | null>(null);
   const [projectFilter, setProjectFilter] = useState(""),
     [search, setSearch] = useState(""),
@@ -146,6 +149,7 @@ export default function ForestPreview({
   const [editing, setEditing] = useState(false),
     [draftImpact, setDraftImpact] = useState<Impact>(3);
   const introCancelled = useRef(false);
+  const petInteraction = useRef<import("@/scene/forest/ForestCamera").ForestPetInteraction | null>(null);
   const proximityValues = useRef<ProximityValues>(new Map());
   const [sceneEpoch, setSceneEpoch] = useState(0);
   const [view, setView] = useState<ForestView>(INITIAL_VIEW),
@@ -194,17 +198,34 @@ export default function ForestPreview({
     }
     const layout = reconcileForestMap(sourceRecords, stress ? undefined : mapState.current);
     if (!stress) mapState.current = layout;
-    return presentForestMap(sourceRecords, layout);
+    return presentForestMap(sourceRecords, layout).map(record => {
+      if (record.source !== "demo" || !record.taskId.startsWith("forest-demo-")) return record;
+      const suffix = / · 记录 (\d+)$/.exec(record.taskTitle);
+      const taskTitle = demoEnglish(suffix ? record.taskTitle.slice(0, suffix.index) : record.taskTitle);
+      return {
+        ...record,
+        taskTitle: suffix ? `${taskTitle} · Record ${suffix[1]}` : taskTitle,
+        projectName: demoEnglish(record.projectName),
+        ownerAtCompletion: demoEnglish(record.ownerAtCompletion),
+        outcome: record.outcome.includes("此内容为独立森林预览的演示成果")
+          ? `Demo deliverable for “${taskTitle}.” Available only in the standalone forest preview.`
+          : record.outcome,
+      };
+    });
   }, [sourceRecords, stress, mapKey]);
   useEffect(() => {
     if (stress || !mapState.current) return;
     try { localStorage.setItem(mapKey, JSON.stringify(mapState.current)); } catch {
-      setWarning("地图位置暂未保存；历史任务不受影响。");
+      setWarning("Couldn't save the map position.");
     }
   }, [records, stress, mapKey]);
   const currentState = embedded
     ? { records: workspaceRecords, mode: "empty" as const }
     : saved;
+  const hoveredTree = embedded && treeHover && view.mode === "overview" &&
+    !selectedId && !listOpen && !toolsOpen && !interactionBlocked
+    ? records.find((record) => record.id === treeHover.id)
+    : undefined;
   const previousRecords = useRef(records);
   useEffect(() => {
     if (embedded && records.length > previousRecords.current.length)
@@ -289,7 +310,7 @@ export default function ForestPreview({
       try {
         savePreview(localStorage, loaded.state);
       } catch {
-        setWarning("无法保存预览数据；请检查浏览器存储空间。原存档未覆盖。");
+        setWarning("Couldn't save the preview. Check browser storage.");
       }
   }, [loaded]);
   useEffect(() => {
@@ -337,7 +358,7 @@ export default function ForestPreview({
       }
     }
     if (!loaded.writable) {
-      setNotice("原预览存档无法读取，已保留原数据；本次不覆盖保存。");
+      setNotice("Couldn't read the preview. Saved data is intact.");
       return false;
     }
     try {
@@ -346,7 +367,7 @@ export default function ForestPreview({
       setWarning(null);
       return true;
     } catch {
-      setWarning("保存失败，刚才的改动未生效；原预览数据仍保留。");
+      setWarning("Couldn't save. Existing data is intact.");
       return false;
     }
   }
@@ -356,7 +377,7 @@ export default function ForestPreview({
       if (raw && !localStorage.getItem(FOREST_BACKUP_KEY + "-preset"))
         localStorage.setItem(FOREST_BACKUP_KEY + "-preset", raw);
     } catch {
-      setNotice("无法备份当前预览，本次保留原记录。");
+      setNotice("Backup failed. Existing records are intact.");
       return;
     }
     if (
@@ -382,12 +403,12 @@ export default function ForestPreview({
     while (saved.records.some((r) => r.taskId === demoTask(n).taskId)) n++;
     const task = demoTask(n);
     task.completedAt = new Date().toISOString();
-    task.taskTitle = `完成新的森林观察 · ${n + 1}`;
+    task.taskTitle = `Complete a forest observation · ${n + 1}`;
     const next = appendMemory(saved.records, task);
     if (commit({ ...saved, records: next })) {
       const r = next[next.length - 1];
       setBornId(r.id);
-      setNotice("一份新的记忆已长成，可以点击“定位最新”查看。");
+      setNotice("Record added. Select Show Latest to find its plot.");
     }
   }
   function updateImpact() {
@@ -403,7 +424,7 @@ export default function ForestPreview({
       })
     ) {
       setEditing(false);
-      setNotice("影响因子已保存，地块位置保持不变。");
+      setNotice("Impact updated.");
     }
   }
   const cardStyle =
@@ -416,7 +437,7 @@ export default function ForestPreview({
   return (
     <div className={`forest-preview ${embedded ? "forest-embedded" : ""}`}>
       {embedded && exploreHintVisible && (
-        <p className="forest-fixed-title" style={{ opacity: view.mode === "overview" ? 1 : 0, visibility: view.mode === "overview" ? "visible" : "hidden", transition: "opacity 120ms" }} aria-hidden={view.mode !== "overview"}><button type="button" className="forest-hint-text" aria-label="Drag to Explore Past Projects，点击隐藏提示" onClick={() => setExploreHintVisible(false)}>Drag to Explore Past Projects</button></p>
+        <p className="forest-fixed-title" style={{ opacity: view.mode === "overview" ? 1 : 0, visibility: view.mode === "overview" ? "visible" : "hidden", transition: "opacity 120ms" }} aria-hidden={view.mode !== "overview"}><button type="button" className="forest-hint-text" aria-label="Drag to pan. Scroll to zoom. Click to dismiss." onClick={() => setExploreHintVisible(false)}>Drag to pan · Scroll to zoom</button></p>
       )}
       <div
         className="forest-canvas"
@@ -459,11 +480,16 @@ export default function ForestPreview({
               onView={setView}
               onSelect={choose}
               onHover={setHoveredId}
+              onTreeHover={embedded ? setTreeHover : undefined}
+              petInteraction={embedded ? petInteraction : undefined}
+              onPetInteraction={onPetInteraction}
+              wheelZoom={embedded}
               motion={motion}
             />
             <PersonalForestScene allRecords={records}
               embedded={embedded}
               pet={embedded ? pet : undefined}
+              petInteraction={embedded ? petInteraction : undefined}
               petPaused={
                 interactionBlocked ||
                 listOpen ||
@@ -489,9 +515,17 @@ export default function ForestPreview({
           </Canvas>
         </ForestBoundary>
       </div>
+      {hoveredTree && treeHover && (
+        <ForestMemoryImage
+          record={hoveredTree}
+          hover={treeHover}
+          width={viewport.width}
+          height={viewport.height}
+        />
+      )}
       {embedded ? (
         <header className="forest-heading">
-          <a className="world-brand workspace-brand-link" href={import.meta.env.BASE_URL} aria-label="GridTogether，返回落地页" title="返回落地页">
+          <a className="world-brand workspace-brand-link" href={import.meta.env.BASE_URL} aria-label="GridTogether home" title="Back to home">
             <BrandLogo />
           </a>
         </header>
@@ -499,12 +533,12 @@ export default function ForestPreview({
         <header className="forest-heading">
           <div className="forest-brand">
             <BrandLogo />
-            <span>/ 个人空间</span>
+            <span>/ Personal Workspace</span>
           </div>
           <h1>
-            我的森林<span>。</span>
+            Personal Forest
           </h1>
-          <p>每一份完成，都在这里生长。</p>
+          <p>Browse completed work by project.</p>
         </header>
       )}
       {embedded ? (
@@ -518,7 +552,7 @@ export default function ForestPreview({
         )
       ) : (
         <div className="forest-top-actions">
-          <span className="forest-preview-label">独立场景预览</span>
+          <span className="forest-preview-label">Standalone Scene Preview</span>
           <button
             className={`forest-record-button ${listOpen ? "active" : ""}`}
             aria-expanded={listOpen}
@@ -530,7 +564,7 @@ export default function ForestPreview({
             }}
           >
             <List size={18} />
-            <span>任务记忆</span>
+            <span>Task History</span>
             <b>{records.length}</b>
           </button>
         </div>
@@ -538,10 +572,10 @@ export default function ForestPreview({
       {!records.length && (
         <div className="forest-empty">
           <Tree size={32} weight="light" />
-          <h2>森林，从第一份完成开始</h2>
-          <p>完成一项任务，就会长出一块属于它的森林。</p>
+          <h2>No task history yet</h2>
+          <p>Complete a task with a deliverable to add its plot to the forest.</p>
           <button onClick={embedded ? onCreateTask : add}>
-            {embedded ? "创建我的任务" : "试着留下第一份记忆"}{" "}
+            {embedded ? "New Task" : "Simulate Completion"}{" "}
             <ArrowRight size={16} />
           </button>
         </div>
@@ -551,18 +585,18 @@ export default function ForestPreview({
           <div className="forest-place-label">
             <span className="forest-dot" />{" "}
             {embedded
-              ? "个人森林"
+              ? "Personal Forest"
               : stress
-                ? "性能验收森林"
-                : "林小满的示例森林"}
+                ? "Forest Performance Test"
+                : "Demo Forest"}
             <span>
-              {projects.length} 个项目 · {records.length} 份记忆
+              {projects.length} projects · {records.length} records
             </span>
           </div>
-          <nav className="forest-dock" aria-label="森林浏览工具">
+          <nav className="forest-dock" aria-label="Forest navigation">
             <button
-              title="回到起点"
-              aria-label="回到起点"
+              title="Reset view"
+              aria-label="Reset view"
               onClick={() => issue("home", HOME)}
             >
               <Crosshair size={19} />
@@ -578,15 +612,15 @@ export default function ForestPreview({
               }}
             >
               <ArrowUpRight size={18} />
-              <span>定位最新</span>
+              <span>Show Latest</span>
             </button>
             {!embedded && (
               <>
                 {" "}
                 <i />
                 <button
-                  aria-label="预览设置"
-                  title="预览设置"
+                  aria-label="Preview Settings"
+                  title="Preview Settings"
                   aria-expanded={toolsOpen}
                   onClick={() => {
                     setToolsOpen(!toolsOpen);
@@ -599,9 +633,9 @@ export default function ForestPreview({
             )}
           </nav>
           <p className="forest-gesture-hint">
-            <span>拖动平移</span>
-            <span>{selected ? "关闭卡片返回总览" : "固定浏览尺度"}</span>
-            <span>点击地块查看</span>
+            <span>Drag to pan</span>
+            <span>{selected ? "Close details to return to the overview" : "Scroll to zoom"}</span>
+            <span>Select a plot for details</span>
           </p>
         </>
       )}
@@ -609,18 +643,18 @@ export default function ForestPreview({
         <aside
           id="forest-record-list"
           className="forest-panel forest-list"
-          aria-label="任务记忆列表"
+          aria-label="Task history list"
         >
           <div className="forest-panel-heading">
             <div>
               <small>FOREST ARCHIVE</small>
               <h2>
-                任务记忆 <span>{records.length}</span>
+                Task History <span>{records.length}</span>
               </h2>
             </div>
             <button
               className="forest-icon-button"
-              aria-label="关闭任务记忆"
+              aria-label="Close task history"
               onClick={() => setListOpen(false)}
             >
               <X size={18} />
@@ -628,17 +662,17 @@ export default function ForestPreview({
           </div>
           <div className="forest-filters">
             <input
-              aria-label="搜索任务记忆"
-              placeholder="寻找一份记忆…"
+              aria-label="Search task history"
+              placeholder="Search task history…"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
             <select
-              aria-label="按项目筛选"
+              aria-label="Filter by project"
               value={projectFilter}
               onChange={(e) => setProjectFilter(e.target.value)}
             >
-              <option value="">全部项目</option>
+              <option value="">All Projects</option>
               {projects.map(([id, name]) => (
                 <option key={id} value={id}>
                   {name}
@@ -646,24 +680,24 @@ export default function ForestPreview({
               ))}
             </select>
             <details className="forest-date-filter">
-              <summary>按完成日期筛选</summary>
+              <summary>Filter by completion date</summary>
               <div>
                 <label>
-                  开始日期
+                  Start date
                   <input
                     type="date"
                     value={dateFrom}
-                    aria-label="开始日期"
+                    aria-label="Start date"
                     onInput={(e) => setDateFrom(e.currentTarget.value)}
                     onChange={(e) => setDateFrom(e.target.value)}
                   />
                 </label>
                 <label>
-                  结束日期
+                  End date
                   <input
                     type="date"
                     value={dateTo}
-                    aria-label="结束日期"
+                    aria-label="End date"
                     onInput={(e) => setDateTo(e.currentTarget.value)}
                     onChange={(e) => setDateTo(e.target.value)}
                   />
@@ -675,7 +709,7 @@ export default function ForestPreview({
                   setDateTo("");
                 }}
               >
-                清除日期筛选
+                Clear Dates
               </button>
             </details>
           </div>
@@ -692,23 +726,23 @@ export default function ForestPreview({
                 <span>
                   <strong>{r.taskTitle}</strong>
                   <small>
-                    {r.projectName} · {memoryDate(r)} · 影响 {r.impact ?? 3}
+                    {r.projectName} · {memoryDate(r)} · Impact {r.impact ?? 3}
                   </small>
                 </span>
                 <ArrowUpRight size={16} />
               </button>
             ))}
             {!listed.length && (
-              <p className="forest-muted">还没有符合条件的记录。</p>
+              <p className="forest-muted">No matching records</p>
             )}
             {listed.length > 100 && (
               <p className="forest-muted">
-                当前展示最近 100 条，可搜索定位其他记录。
+                Showing the 100 most recent records. Search to find older ones.
               </p>
             )}
           </div>
           <div className="forest-list-footer">
-            <Check size={14} /> 选择记录可定位到对应地块
+            <Check size={14} /> Select a record to find its plot
           </div>
         </aside>
       )}
@@ -723,54 +757,43 @@ export default function ForestPreview({
           data-task-id={selected.taskId}
         >
           <div className="forest-card-top">
-            <span>
-              <span className="forest-dot" />
-              {selected.source === "demo" ? "演示记录" : "完成记录"}
-            </span>
+            <h2 id="forest-task-title">{selected.taskTitle}</h2>
             <button
               className="forest-icon-button"
-              aria-label="关闭任务详情"
+              aria-label="Close task details"
               onClick={() => choose(null)}
             >
               <X size={18} />
             </button>
           </div>
-          <div className="forest-card-tree">
-            <Tree size={28} weight="duotone" />
-            <span>
-              {TREE_NAMES[selected.recipe.tree]}
-              <small>{TERRAIN_NAMES[selected.recipe.terrain]}</small>
-            </span>
-          </div>
-          <h2 id="forest-task-title">{selected.taskTitle}</h2>
           <div className="forest-task-meta">
             <p>
               <MapPin size={15} />
               {selected.projectName}
-              <span>团队项目</span>
+              <span>Team Projects</span>
             </p>
-            <p>
+            <p className="forest-task-date">
               <Clock size={15} />
               <span>
                 {selected.dateSource === "deliverable"
-                  ? "成果记录时间"
-                  : "完成时间"}
+                  ? "Submitted"
+                  : "Completed"}
               </span>
+              <strong>{memoryDate(selected)}</strong>
             </p>
-            <strong>{memoryDate(selected)}</strong>
           </div>
           <button
             className="forest-outcome-button"
             aria-expanded={outcomeOpen}
             onClick={() => setOutcomeOpen(!outcomeOpen)}
           >
-            查看成果记录 <ArrowRight size={16} />
+            View Deliverables <ArrowRight size={16} />
           </button>
           {outcomeOpen && <p className="forest-outcome">{selected.outcome}</p>}
           <div className="forest-impact" data-impact={selected.impact ?? 3}>
             <div>
               <span>
-                影响因子 <b>{selected.impact ?? 3}</b>
+                Impact <b>{selected.impact ?? 3}</b>
               </span>
               <button
                 disabled={stress}
@@ -779,7 +802,7 @@ export default function ForestPreview({
                   setEditing(!editing);
                 }}
               >
-                调整影响因子
+                Edit Impact
               </button>
             </div>
             {editing && (
@@ -787,12 +810,12 @@ export default function ForestPreview({
                 <div
                   className="forest-impact-levels"
                   role="group"
-                  aria-label="选择影响因子"
+                  aria-label="Select impact"
                 >
                   {IMPACTS.map((level) => (
                     <button
                       key={level}
-                      aria-label={`影响因子 ${level}`}
+                      aria-label={`Impact ${level}`}
                       aria-pressed={draftImpact === level}
                       onClick={() => setDraftImpact(level)}
                       style={
@@ -805,38 +828,34 @@ export default function ForestPreview({
                     </button>
                   ))}
                 </div>
-                <p>调整地台与树木的体量和色阶，位置保持固定。</p>
+                <p>Impact controls the size and color of the plot and its tree.</p>
                 <button className="forest-impact-save" onClick={updateImpact}>
-                  保存影响因子
+                  Save Impact
                 </button>
               </>
             )}
           </div>
-          <p className="forest-card-caption">
-            由 {selected.ownerAtCompletion} 留下的第{" "}
-            {records.indexOf(selected) + 1} 份记忆
-          </p>
         </aside>
       )}
       {!embedded && toolsOpen && (
-        <aside className="forest-panel forest-tools" aria-label="独立预览设置">
+        <aside className="forest-panel forest-tools" aria-label="Standalone preview settings">
           <div className="forest-panel-heading">
             <div>
               <small>SCENE PREVIEW</small>
-              <h2>预览设置</h2>
+              <h2>Preview Settings</h2>
             </div>
             <button
               className="forest-icon-button"
-              aria-label="关闭预览设置"
+              aria-label="Close preview settings"
               onClick={() => setToolsOpen(false)}
             >
               <X size={18} />
             </button>
           </div>
-          <p>此页面使用独立示例数据，不影响主网页。</p>
+          <p>This preview uses a separate data set.</p>
           <div className="forest-preset-buttons">
-            <button onClick={() => preset(true)}>空场景</button>
-            <button onClick={() => preset(false)}>载入紧凑示例</button>
+            <button onClick={() => preset(true)}>Empty Scene</button>
+            <button onClick={() => preset(false)}>Load Compact Demo</button>
             <button
               aria-pressed={stress}
               onClick={() => {
@@ -847,36 +866,36 @@ export default function ForestPreview({
                 issue("home", HOME);
               }}
             >
-              {stress ? "退出压力预览" : "500 条压力预览"}
+              {stress ? "Exit Stress Test" : "Stress Test · 500 Records"}
             </button>
           </div>
           <button className="forest-add" disabled={stress} onClick={add}>
-            <Plus size={17} /> 模拟完成一项任务
+            <Plus size={17} /> Simulate Completion
           </button>
           <p className="forest-muted">
-            新增地块自动保存，刷新后位置不变。压力预览只在内存中运行。
+            New plots save automatically. Stress tests are session-only.
           </p>
           <details className="forest-diagnostics">
             <summary>
-              <Stack size={14} /> 性能信息
+              <Stack size={14} /> Performance
             </summary>
             <dl>
               <div>
-                <dt>当前帧率</dt>
+                <dt>Frame Rate</dt>
                 <dd>{stats.fps} FPS</dd>
               </div>
               <div>
-                <dt>已加载地块</dt>
+                <dt>Loaded Plots</dt>
                 <dd>
                   {visible.length} / {records.length}
                 </dd>
               </div>
               <div>
-                <dt>渲染调用</dt>
+                <dt>Draw Calls</dt>
                 <dd>{stats.calls}</dd>
               </div>
               <div>
-                <dt>三角面</dt>
+                <dt>Triangles</dt>
                 <dd>{stats.triangles.toLocaleString()}</dd>
               </div>
             </dl>
@@ -898,3 +917,4 @@ export default function ForestPreview({
     </div>
   );
 }
+import { demoEnglish } from "@/services/demoEnglish";

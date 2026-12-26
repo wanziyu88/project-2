@@ -2,7 +2,7 @@ import { MAP_HEIGHT, mapSurfaceHeight } from "./forestMapLayout";
 import { useLayoutEffect, useMemo, useRef, type MutableRefObject } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import {
-  Box3, Matrix4, Quaternion, Float32BufferAttribute,
+  Box3, MathUtils, Matrix4, Quaternion, Float32BufferAttribute,
   BoxGeometry,
   CylinderGeometry,
   ConeGeometry,
@@ -19,7 +19,6 @@ import {
   Vector3,
 } from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { Billboard } from "@react-three/drei";
 import { HOME_TERRACE_HEIGHT, buildHomePlotParts, buildPlotParts, type Part, type Shape } from "./forestAssets";
 import { ForestProximity, type ProximityValues } from "./ForestProximity";
 import { ForestSelection } from "./ForestSelection";
@@ -28,6 +27,8 @@ import { forestWind } from "./forestPresentation";
 import type { Group } from "three";
 import type { Companion } from "@/types";
 import { CompanionBody } from "../CompanionBody";
+import { CompanionHearts, companionHopDuration, companionReactionDuration } from "../CompanionHearts";
+import type { ForestPetInteraction } from "./ForestCamera";
 import { ForestGrid } from "./ForestGrid";
 import { growthScale, impactStyle } from "./forestPresentation";
 import { plotCenter, type ForestMemory } from "./forestState";
@@ -255,43 +256,92 @@ function Meter({
 /** Reusable R3F contents only: the host owns Canvas, camera, records and persistence. */
 type PetSite = { id: string; x: number; y: number; z: number; cx: number; cz: number };
 
-function ForestPet({ pet, records, origin, animation, motion, paused }: {
+function ForestPet({ pet, records, origin, animation, motion, paused, interaction }: {
   pet: Companion; records: ForestMemory[]; origin: [number,number];
   animation: MutableRefObject<AnimationState>; motion: boolean; paused: boolean;
+  interaction?: MutableRefObject<ForestPetInteraction | null>;
 }) {
   const ref=useRef<Group>(null);
+  const facing = useRef<Group>(null);
+  const eyes = useRef<Group>(null);
+  const cameraDirection = useRef(new Vector3());
   const terrain=useMemo(()=>mapTerrain(records),[records]);
   const travel=useRef({from:"",to:"",time:0,previous:""});
+  const reaction = useRef(Infinity);
+  const heartTime = useRef(Infinity);
+  useLayoutEffect(() => {
+    if (!interaction || !facing.current) return;
+    const target = {
+      body: facing.current,
+      react: () => {
+        if (reaction.current >= companionReactionDuration) reaction.current = 0;
+      },
+    };
+    interaction.current = target;
+    return () => {
+      if (interaction.current === target) interaction.current = null;
+    };
+  }, [interaction]);
   useLayoutEffect(() => {
     animation.current.trailTint.set(pet.color);
   }, [animation, pet.color]);
-  useFrame((_,dt)=>{
-    if(!ref.current) return;
+  useFrame(({ camera },dt)=>{
+    if(!ref.current || !facing.current || !eyes.current) return;
     const a=animation.current, state=travel.current;
     ref.current.visible=!paused && (a.cancelled || a.elapsed>a.introEnd);
-    if(!ref.current.visible || !motion) { ref.current.scale.setScalar(.55); a.trail.clear(); return; }
+    if (!ref.current.visible) {
+      reaction.current = Infinity;
+      a.trail.clear();
+      return;
+    }
     const from=terrain.get(state.from) ?? [...terrain.values()].find(t=>!t.blocked);
     if(!from) return;
     state.from=from.key;
-    state.time+=Math.min(dt,.05);
-    if(!state.to && state.time>.45) {
+    const step = Math.min(dt, .05);
+    if (reaction.current < companionReactionDuration) reaction.current += step * .5;
+    heartTime.current = reaction.current * 2;
+    const reacting = reaction.current < companionReactionDuration;
+    if (motion && !reacting) state.time += step;
+    if (motion && !reacting && !terrain.has(state.to)) {
       const options=[...terrain.values()].filter(t=>!t.blocked && Math.abs(t.x-from.x)+Math.abs(t.z-from.z)<.51 && t.key!==from.key);
       const candidates=options.filter(t=>t.key!==state.previous);
       const next=(candidates.length?candidates:options)[Math.floor(Math.random()*(candidates.length||options.length))];
-      if(next) {state.to=next.key;state.time=0;}
+      if(next) state.to=next.key;
     }
-    const to=terrain.get(state.to), t=to?Math.min(1,state.time/.55):0;
+    const to = terrain.get(state.to);
+    const t = to ? MathUtils.clamp((state.time - .45) / .55, 0, 1) : 0;
+    const rotation = facing.current.rotation;
+    if (motion && reacting) {
+      const view = camera.getWorldDirection(cameraDirection.current);
+      const turn = Math.atan2(-view.x, -view.z) - rotation.y;
+      rotation.y = MathUtils.damp(rotation.y, rotation.y + Math.atan2(Math.sin(turn), Math.cos(turn)), 14, dt);
+    } else if (motion && to) {
+      const turn = Math.atan2(to.x - from.x, to.z - from.z) - rotation.y;
+      const shortestTurn = Math.atan2(Math.sin(turn), Math.cos(turn));
+      rotation.y = MathUtils.damp(rotation.y, rotation.y + shortestTurn, 14, dt);
+    } else if (!motion) {
+      const view = camera.getWorldDirection(cameraDirection.current);
+      rotation.y = Math.atan2(-view.x, -view.z);
+    }
+    const view = camera.getWorldDirection(cameraDirection.current);
+    // Eyes are opaque meshes, so hide them behind the transmissive body.
+    eyes.current.visible = Math.sin(rotation.y) * view.x + Math.cos(rotation.y) * view.z < 0;
     const x=from.x+((to?.x??from.x)-from.x)*t, z=from.z+((to?.z??from.z)-from.z)*t;
     const y=from.y+((to?.y??from.y)-from.y)*t;
-    if(to) a.trail.set(t<.5?from.key:to.key,a.elapsed);
+    if (motion && !reacting && t > 0 && to) a.trail.set(t < .5 ? from.key : to.key, a.elapsed);
     // Stretch in flight, then squash and settle with a damped landing rebound.
-    const stretch = to ? .16 * Math.sin(t * Math.PI) : -.16 * Math.exp(-9 * state.time) * Math.cos(20 * state.time);
+    const stretch = t > 0 ? .16 * Math.sin(t * Math.PI) : -.16 * Math.exp(-9 * state.time) * Math.cos(20 * state.time);
     const sy = 1 + stretch, sx = 1 / Math.sqrt(sy);
     ref.current.scale.set(.55 * sx, .55 * sy, .55 * sx);
-    ref.current.position.set(x-origin[0],y+.11*sy+Math.sin(t*Math.PI)*.22,z-origin[1]);
-    if(t===1) {state.previous=from.key;state.from=state.to;state.to="";state.time=0;}
+    const jumpPhase = reaction.current / companionHopDuration;
+    const jump = motion && jumpPhase < 2 ? Math.abs(Math.sin(jumpPhase * Math.PI)) * .23 : 0;
+    ref.current.position.set(x-origin[0],y+.11*sy+Math.sin(t*Math.PI)*.22+jump,z-origin[1]);
+    if (t === 1 && !reacting && motion) {state.previous=from.key;state.from=state.to;state.to="";state.time=0;}
   });
-  return <group ref={ref} scale={.55}><Billboard><CompanionBody pet={pet} jelly /></Billboard></group>;
+  return <group ref={ref} scale={.55}>
+    <group ref={facing}><CompanionBody pet={pet} jelly eyeRig={eyes} /></group>
+    <CompanionHearts color={pet.color} elapsed={heartTime} motion={motion} depth={-.16} />
+  </group>;
 }
 type MapCell={key:string;x:number;z:number;y:number;blocked:boolean;road?:boolean};
 const cellKey=(x:number,z:number)=>`${Math.round(x*2)},${Math.round((z-.25)*2)}`;
@@ -339,6 +389,7 @@ export function PersonalForestScene({
   embedded = false,
   pet,
   petPaused = false,
+  petInteraction,
   records,
   origin,
   center,
@@ -358,6 +409,7 @@ export function PersonalForestScene({
   embedded?: boolean;
   pet?: Companion;
   petPaused?: boolean;
+  petInteraction?: MutableRefObject<ForestPetInteraction | null>;
   introCancelled: MutableRefObject<boolean>;
   records: ForestMemory[];
   origin: [number, number];
@@ -530,7 +582,7 @@ export function PersonalForestScene({
       <ForestGrid center={center} origin={origin} />
       <ForestRoads records={allRecords ?? records} origin={origin} animation={animation} />
       {pet && <ForestPet pet={pet} records={allRecords ?? records} origin={origin} animation={animation}
-        motion={motion} paused={petPaused} />}
+        motion={motion} paused={petPaused} interaction={petInteraction} />}
       {(Object.keys(batches) as Shape[]).map((shape) =>
         batches[shape].length ? (
           <PartBatch

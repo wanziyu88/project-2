@@ -136,7 +136,7 @@ function Fish({ lane }: { lane: number }) {
   const flank = (y: number, z: number) =>
     width * Math.sqrt(Math.max(0, 1 - (y / height) ** 2 - (z / length) ** 2));
   return (
-    <group name={["小丑鱼", "粉紫热带鱼", "黄色圆盘鱼"][lane]}>
+    <group name={["Clownfish", "Orchid Reef Fish", "Yellow Disc Fish"][lane]}>
       <mesh scale={[width, height, length]} castShadow>
         <sphereGeometry args={[1, 32, 24]} />
         <meshStandardMaterial
@@ -287,7 +287,7 @@ function Fish({ lane }: { lane: number }) {
 }
 function Turtle() {
   return (
-    <group name="海龟">
+    <group name="Sea Turtle">
       <Oval scale={[0.22, 0.1, 0.25]} color="#739b7d" />
       <Oval at={[0, -0.035, 0]} scale={[0.2, 0.038, 0.23]} color="#d4d2a7" />
       {[
@@ -383,7 +383,7 @@ function Turtle() {
 }
 function Octopus() {
   return (
-    <group name="章鱼">
+    <group name="Octopus">
       <Oval at={[0, 0.055, 0]} scale={[0.106, 0.148, 0.11]} color="#c389ad" />
       <Oval
         at={[0, -0.03, 0.028]}
@@ -451,7 +451,7 @@ function Seahorse() {
     return [0, -0.138 - Math.sin(a) * r, -0.036 + Math.cos(a) * r];
   });
   return (
-    <group name="海马">
+    <group name="Seahorse">
       <Oval at={[0, -0.034, 0]} scale={[0.044, 0.088, 0.052]} color="#dbb56b" />
       <Curve
         points={[
@@ -514,7 +514,7 @@ function Seahorse() {
 }
 function Crab() {
   return (
-    <group name="螃蟹">
+    <group name="Crab">
       <Oval scale={[0.116, 0.047, 0.091]} color="#cc9176" />
       <Oval at={[0, -0.032, 0]} scale={[0.1, 0.025, 0.078]} color="#e3bca0" />
       {[-1, 1].flatMap((s) =>
@@ -600,7 +600,7 @@ function Crab() {
 }
 function Jellyfish() {
   return (
-    <group name="水母">
+    <group name="Jellyfish">
       <group name="bell">
         <mesh scale={[0.175, 0.14, 0.175]}>
           <sphereGeometry args={[1, 32, 20, 0, Math.PI * 2, 0, Math.PI / 2]} />

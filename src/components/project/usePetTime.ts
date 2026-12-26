@@ -1,61 +1,75 @@
 import { useEffect } from "react";
+import { toast } from "sonner";
 import { workspaceService } from "@/services/workspaceService";
-import { localDay } from "@/utils/companionConfig";
+import { localDay, onlineGoalSeconds } from "@/utils/companionConfig";
 
 export function usePetTime() {
   useEffect(() => {
-    let lastInput = -Infinity;
-    let lastTick = performance.now();
-    let pending = 0;
     let day = localDay();
-    const input = (event: Event) => {
-      if (event.isTrusted) lastInput = performance.now();
-    };
-    const events = ["pointerdown", "pointermove", "keydown", "touchstart"];
-    const reset = () => {
-      lastTick = performance.now();
-      lastInput = -Infinity;
-    };
-    for (const event of events)
-      window.addEventListener(event, input, { passive: true });
-    window.addEventListener("blur", reset);
-    document.addEventListener("visibilitychange", reset);
-    const timer = window.setInterval(() => {
+    let lastTick = performance.now();
+    let counting = !document.hidden && document.hasFocus();
+    let pending = 0;
+
+    function awardLogin() {
+      try {
+        workspaceService.awardDailyLogin();
+      } catch (error) {
+        toast.error((error as Error).message, { id: "points-save-failed" });
+      }
+    }
+
+    function flush() {
+      const seconds = Math.min(12, Math.floor(pending / 1000));
+      if (!seconds) return;
+      pending -= seconds * 1000;
+      const recordedDay = day;
+      const save = (lock: Lock | true | null) => {
+        if (!lock || localDay() !== recordedDay) return;
+        workspaceService.addPetTime(seconds);
+      };
+      const failed = () => {
+        toast.error("Couldn't save active time.", { id: "points-save-failed" });
+      };
+      if (navigator.locks) {
+        void navigator.locks.request("gridtogether-pet-time", save).catch(failed);
+      } else {
+        try { save(true); } catch { failed(); }
+      }
+    }
+
+    function tick(force = false) {
       const now = performance.now();
-      const elapsed = now - lastTick;
-      lastTick = now;
       const today = localDay();
       if (today !== day) {
         day = today;
         pending = 0;
-        return;
+        awardLogin();
+      } else {
+        const care = workspaceService.getSnapshot().petCare;
+        if (counting && now - lastTick <= 2500 &&
+            !(care?.day === day && care.seconds >= onlineGoalSeconds)) {
+          pending += now - lastTick;
+        }
+        if (force || pending >= 5000) flush();
       }
-      if (
-        document.hidden ||
-        !document.hasFocus() ||
-        now - lastInput > 60000 ||
-        elapsed > 2500
-      )
-        return;
-      pending += elapsed;
-      if (pending < 10000) return;
-      const seconds = Math.min(12, Math.floor(pending / 1000));
-      pending -= seconds * 1000;
-      if (!navigator.locks) return;
-      void navigator.locks
-        .request("gridtogether-pet-time", { ifAvailable: true }, (lock) => {
-          if (lock && !document.hidden && document.hasFocus())
-            workspaceService.addPetTime(seconds);
-        })
-        .catch(() => {
-          /* A failed write grants no points. */
-        });
-    }, 1000);
+      lastTick = now;
+      counting = !document.hidden && document.hasFocus();
+    }
+
+    awardLogin();
+    const changeVisibility = () => tick(true);
+    const timer = window.setInterval(() => tick(), 1000);
+    window.addEventListener("focus", changeVisibility);
+    window.addEventListener("blur", changeVisibility);
+    document.addEventListener("visibilitychange", changeVisibility);
+    window.addEventListener("pagehide", changeVisibility);
     return () => {
       window.clearInterval(timer);
-      for (const event of events) window.removeEventListener(event, input);
-      window.removeEventListener("blur", reset);
-      document.removeEventListener("visibilitychange", reset);
+      window.removeEventListener("focus", changeVisibility);
+      window.removeEventListener("blur", changeVisibility);
+      document.removeEventListener("visibilitychange", changeVisibility);
+      window.removeEventListener("pagehide", changeVisibility);
+      tick(true);
     };
   }, []);
 }

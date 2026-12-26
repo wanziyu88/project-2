@@ -39,12 +39,12 @@ export function DeliverableForm({
     setBusy(true);
     try {
       let value = content.trim();
-      if (mode === "file" && !file) throw Error("请先选择成果文件");
-      if (mode !== "file" && !value) throw Error("请填写成果内容");
+      if (mode === "file" && !file) throw Error("Choose a file to upload.");
+      if (mode !== "file" && !value) throw Error("Enter a deliverable.");
       if (mode === "link") {
         const u = new URL(value);
         if (!["http:", "https:"].includes(u.protocol))
-          throw Error("请输入有效的 http 或 https 链接");
+          throw Error("Enter a valid HTTP or HTTPS URL.");
       }
       const id = crypto.randomUUID();
       if (mode === "file" && file) {
@@ -57,25 +57,25 @@ export function DeliverableForm({
           mode === "file"
             ? file!.name
             : mode === "link"
-              ? "成果链接"
-              : "成果说明",
+              ? "Deliverable Link"
+              : "Deliverable Notes",
         type: mode,
         content: value,
         createdAt: new Date().toISOString(),
       };
       workspaceService.completeTask(task.id, result);
-      toast.success("成果已保存！你的贡献让小世界更完整了。");
+      toast.success("Deliverable submitted and task completed.");
       close();
     } catch (e) {
       setError(
         e instanceof TypeError
-          ? "请输入完整、有效的成果链接"
+          ? "Enter a complete, valid deliverable URL."
           : (e as Error).message,
       );
       (mode === "file" ? fileInput.current : editor.current)?.focus();
       toast.error(
         e instanceof TypeError
-          ? "请输入完整、有效的成果链接"
+          ? "Enter a complete, valid deliverable URL."
           : (e as Error).message,
       );
     } finally {
@@ -86,7 +86,7 @@ export function DeliverableForm({
     <div className="deliver-form">
       <h3>
         <UploadSimple size={20} />
-        {current?.status === "done" ? "已提交的成果" : "提交成果，建设小世界"}
+        {current?.status === "done" ? "Submitted Deliverables" : "Submit Deliverable"}
       </h3>
       {current?.deliverables.map((d) => (
         <div className="saved-deliverable" key={d.id}>
@@ -94,7 +94,7 @@ export function DeliverableForm({
           <div>
             <strong>{d.name}</strong>
             {d.type === "text" &&
-              !d.content.endsWith("已完成。示例成果：团队已讨论并确认本阶段方向，下一阶段按项目计划推进。") &&
+              !d.content.endsWith(demoOutcomeSuffix) &&
               <p>{d.content}</p>}
           </div>
           {d.type === "link" && (
@@ -102,14 +102,14 @@ export function DeliverableForm({
               href={d.content}
               target="_blank"
               rel="noreferrer"
-              aria-label="打开成果链接"
+              aria-label="Open deliverable"
             >
               <ArrowSquareOut size={18} />
             </a>
           )}
           {d.type === "file" && (
             <button
-              aria-label="下载成果"
+              aria-label="Download deliverable"
               onClick={() =>
                 downloadFile(d.content, d.name).catch((e) =>
                   toast.error(e.message),
@@ -131,23 +131,23 @@ export function DeliverableForm({
                 onClick={() => setMode(m)}
               >
                 {m === "text"
-                  ? "文字说明"
+                  ? "Text"
                   : m === "link"
-                    ? "成果链接"
-                    : "上传文件"}
+                    ? "Deliverable Link"
+                    : "Upload File"}
               </button>
             ))}
           </div>
           {mode === "file" ? (
             <label className="file-drop">
               <UploadSimple size={26} />
-              <span>{file ? file.name : "选择文件，保存在当前浏览器"}</span>
-              <small>支持任意格式 · 最大 20 MB</small>
+              <span>{file ? file.name : "Choose a file · Stored in this browser"}</span>
+              <small>Any format · Up to 20 MB</small>
               <input
                 ref={fileInput}
                 aria-invalid={!!error}
                 aria-describedby={error ? "deliverable-error" : undefined}
-                aria-label="选择成果文件"
+                aria-label="Choose a deliverable file"
                 type="file"
                 onChange={(e) => setFile(e.target.files?.[0] || null)}
               />
@@ -157,13 +157,13 @@ export function DeliverableForm({
               ref={editor}
               aria-invalid={!!error}
               aria-describedby={error ? "deliverable-error" : undefined}
-              aria-label="成果内容"
+              aria-label="Deliverable content"
               value={content}
               onChange={(e) => setContent(e.target.value)}
               placeholder={
                 mode === "link"
                   ? "https://…"
-                  : "分享完成了什么，以及希望队友看到的内容…"
+                  : "Describe what you delivered…"
               }
               rows={3}
             />
@@ -179,11 +179,12 @@ export function DeliverableForm({
             onClick={submit}
           >
             <UploadSimple size={16} />
-            {busy ? "正在保存…" : "提交成果并完成任务"}
+            {busy ? "Saving…" : "Submit & Complete"}
           </button>
-          <p className="form-help">提交成功后自动更新加权进度和场景阶段。</p>
+          <p className="form-help">Submitting updates project and scene progress.</p>
         </>
       )}
     </div>
   );
 }
+import { demoOutcomeSuffix } from "@/services/englishWorkspace";

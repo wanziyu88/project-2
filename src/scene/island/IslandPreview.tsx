@@ -119,8 +119,8 @@ class SceneBoundary extends Component<
     return this.state.failed ? (
       <div className="island-fallback">
         <Cube size={32} />
-        <p>场景暂时没有加载成功</p>
-        <button onClick={() => window.location.reload()}>重新加载</button>
+        <p>Couldn't load the scene</p>
+        <button onClick={() => window.location.reload()}>Reload</button>
       </div>
     ) : (
       this.props.children
@@ -170,7 +170,7 @@ export default function IslandPreview() {
         <div className="island-brand">
           <BrandLogo />
           <i />
-          <span className="workshop-label">场景工坊</span>
+          <span className="workshop-label">Scene Workshop</span>
         </div>
         <button
           className="island-text-button"
@@ -179,23 +179,23 @@ export default function IslandPreview() {
           aria-controls="island-controls"
         >
           <Cube size={18} />
-          {panelOpen ? "专注查看" : "建设节点"}
+          {panelOpen ? "Hide milestones" : "Milestones"}
         </button>
       </header>
       <section
         className="island-stage"
-        aria-label="可拖动旋转的海岛三维场景"
+        aria-label="Interactive 3D island"
         data-progress={JSON.stringify(progress)}
       >
         <div className="island-intro">
-          <span>一座慢慢成形的小岛</span>
-          <h1>海岛建造</h1>
-          <p>清水、沙岸，和一间面向海的小屋。</p>
+          <span>3D Scene Preview</span>
+          <h1>Island Workshop</h1>
+          <p>Preview the beach, water, house, palms, and finishing details.</p>
         </div>
         <div className="island-canvas">
           <SceneBoundary>
             <Suspense
-              fallback={<div className="island-fallback">正在铺开这片海…</div>}
+              fallback={<div className="island-fallback">Loading scene…</div>}
             >
               <Canvas
                 camera={{ position: [7.5, 5.5, 8.5], fov: 35 }}
@@ -210,7 +210,7 @@ export default function IslandPreview() {
                 gl={{ alpha: true, antialias: true }}
                 fallback={
                   <div className="island-fallback">
-                    此浏览器暂不支持 3D 场景，请使用支持 WebGL 的浏览器。
+                    This 3D scene requires WebGL.
                   </div>
                 }
               >
@@ -271,11 +271,11 @@ export default function IslandPreview() {
         <div className="island-view-controls">
           <button className="island-tool" onClick={() => changeView("default")}>
             <ArrowCounterClockwise size={17} />
-            默认视角
+            Default View
           </button>
           <button className="island-tool" onClick={() => changeView("bottom")}>
             <ArrowDown size={17} />
-            查看底部
+            Bottom View
           </button>
           <label className="island-motion">
             <input
@@ -284,7 +284,7 @@ export default function IslandPreview() {
               disabled={reducedMotion}
               onChange={(e) => setMotion(e.target.checked)}
             />
-            动态效果
+            Motion
           </label>
           {!reducedMotion && (
             <label className="island-rotate">
@@ -294,7 +294,7 @@ export default function IslandPreview() {
                 disabled={!motion}
                 onChange={(event) => setRotate(event.target.checked)}
               />
-              自动环绕
+              Auto Rotate
             </label>
           )}
         </div>
@@ -304,35 +304,35 @@ export default function IslandPreview() {
           data-rippling={rippling}
         >
           {reducedMotion
-            ? "已按系统偏好减少动态 · 拖动旋转"
+            ? "Reduced motion enabled · Drag to rotate"
             : rippling
-              ? "水纹正在消散 · 拖动其他区域可旋转"
+              ? "Ripples fading · Drag land to rotate"
               : animate && progress.water >= 0.3
-                ? "拖动水面划水 · 拖动其他区域旋转 · 滚轮缩放"
-                : "拖动旋转 · 滚轮或双指缩放"}
+                ? "Drag water for ripples · Drag land to rotate · Scroll to zoom"
+                : "Drag to rotate · Scroll or pinch to zoom"}
         </p>
       </section>
       {panelOpen && (
         <aside
           id="island-controls"
           className="island-controls"
-          aria-label="海岛建设节点"
+          aria-label="Island milestones"
         >
           <div className="island-panel-heading">
             <div>
-              <span className="panel-eyebrow">逐步建设</span>
-              <h2>建设节点</h2>
+              <span className="panel-eyebrow">Scene Progress</span>
+              <h2>Milestones</h2>
             </div>
             <button
               className="island-close"
               onClick={() => setPanelOpen(false)}
-              aria-label="收起建设节点"
+              aria-label="Collapse milestones"
             >
               <X size={18} />
             </button>
           </div>
           <p className="island-panel-note">
-            选择一个节点，看看这一阶段的小岛。
+            Choose a stage for each module.
           </p>
           <div className="island-module-list">
             {MODULES.map((module) => {
@@ -377,7 +377,7 @@ export default function IslandPreview() {
                       max="3"
                       step="1"
                       value={index}
-                      aria-label={`${module.name}建设阶段`}
+                      aria-label={`${module.name}Build Stage`}
                       aria-valuetext={`${progress[module.id]} ${NODE_NAMES[index]} ${module.stages[index]}`}
                       onChange={(event) =>
                         changeNode(module.id, Number(event.target.value))
@@ -404,12 +404,12 @@ export default function IslandPreview() {
             })}
           </div>
           <div className="island-panel-actions">
-            <button onClick={() => setProgress(allModules(0))}>全部归零</button>
+            <button onClick={() => setProgress(allModules(0))}>Reset Progress</button>
             <button
               className="island-primary"
               onClick={() => setProgress(allModules(1))}
             >
-              完整海岛
+              Preview Completed Scene
               <ArrowDown size={15} style={{ transform: "rotate(-90deg)" }} />
             </button>
           </div>

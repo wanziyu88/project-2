@@ -7,22 +7,22 @@ import {
 /** Standalone forest data contract. No dependency on the main workspace or storage. */
 export const GENERATOR_VERSION = 1;
 export const TREE_NAMES = {
-  ancient: "古树",
-  broadleaf: "阔叶树",
-  pine: "松树",
-  fir: "杉树",
-  birch: "桦树",
-  fern: "蕨树",
-  sapling: "幼树",
-  snag: "枯木",
+  ancient: "Ancient Tree",
+  broadleaf: "Broadleaf",
+  pine: "Pine",
+  fir: "Fir",
+  birch: "Birch",
+  fern: "Tree Fern",
+  sapling: "Sapling",
+  snag: "Deadwood",
 } as const;
 export const TERRAIN_NAMES = {
-  moss: "苔藓平地",
-  terrace: "层叠土台",
-  rock: "露岩高地",
-  wetland: "浅凹湿地",
-  meadow: "林隙草地",
-  humus: "枯木腐殖地",
+  moss: "Mossy Flat",
+  terrace: "Terraced Soil",
+  rock: "Rocky Rise",
+  wetland: "Shallow Wetland",
+  meadow: "Forest Clearing",
+  humus: "Woodland Floor",
 } as const;
 export type TreeKind = keyof typeof TREE_NAMES;
 export type TerrainKind = keyof typeof TERRAIN_NAMES;
@@ -239,10 +239,10 @@ export function queryMemories(
   return [...found.values()];
 }
 export function memoryDate(r: TaskMemoryInput) {
-  if (!r.completedAt || r.dateSource === "unknown") return "完成时间未记录";
+  if (!r.completedAt || r.dateSource === "unknown") return "Completion date unavailable";
   const parsed = new Date(r.completedAt);
-  if (!Number.isFinite(parsed.getTime())) return "完成时间未记录";
-  return new Intl.DateTimeFormat("zh-CN", {
+  if (!Number.isFinite(parsed.getTime())) return "Completion date unavailable";
+  return new Intl.DateTimeFormat("en-US", {
     year: "numeric",
     month: "long",
     day: "numeric",

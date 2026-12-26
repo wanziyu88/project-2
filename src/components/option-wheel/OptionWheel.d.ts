@@ -2,6 +2,7 @@ import type { ComponentType } from "react";
 
 declare const OptionWheel: ComponentType<{
   items: string[];
+  itemDetails?: string[];
   defaultSelected?: number;
   textColor?: string;
   activeColor?: string;
@@ -19,6 +20,7 @@ declare const OptionWheel: ComponentType<{
   soundUrl?: string;
   soundVolume?: number;
   onChange?: (index: number, item: string) => void;
+  onActivate?: (index: number) => void;
 }>;
 
 export default OptionWheel;

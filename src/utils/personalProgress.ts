@@ -3,14 +3,14 @@ import { progressOf } from "./progress";
 
 export const CURRENT_USER_ID = "lin";
 export const cityStages = [
-  "场地准备",
-  "道路铺设",
-  "基础施工",
-  "街区成形",
-  "公共配套",
-  "城市天际线",
-  "景观完善",
-  "城市完工",
+  "Site Preparation",
+  "Roads",
+  "Foundations",
+  "Neighborhoods",
+  "Public Amenities",
+  "Skyline",
+  "Landscaping",
+  "City Complete",
 ];
 
 export function personalTasks(

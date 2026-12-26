@@ -8,7 +8,6 @@ import {
   ArrowUpRight,
 } from "@phosphor-icons/react";
 import type { Project, Workspace } from "@/types";
-import { sceneConfig } from "@/scene/sceneConfig";
 import { personalTasks } from "@/utils/personalProgress";
 const icons = { treehouse: Tree, dollhouse: House, pond: Waves };
 function ProjectChoices({
@@ -25,10 +24,6 @@ function ProjectChoices({
       {projects.map((p) => {
         const template = p.sceneTemplate || "treehouse",
           Icon = icons[template];
-        const sceneName = sceneConfig[template].name;
-        const displayName = p.id === "sprout" || p.name === `${sceneName} · 体验项目`
-          ? sceneName
-          : p.name;
         return (
           <button
             key={p.id}
@@ -38,7 +33,7 @@ function ProjectChoices({
           >
             <Icon size={25} weight="duotone" />
             <span>
-              <strong>{displayName}</strong>
+              <strong>{p.name}</strong>
               <small>
                 {p.teamName}
               </small>
@@ -69,10 +64,10 @@ export function WorkspaceMenu({
 }) {
   return (
     <div className="project-menu">
-      <a className="world-brand" href={import.meta.env.BASE_URL} aria-label="GridTogether，返回落地页">
+      <a className="world-brand" href={import.meta.env.BASE_URL} aria-label="GridTogether home">
         <BrandLogo />
       </a>
-      <h2 className="space-group-heading">团队项目</h2>
+      <h2 className="space-group-heading">Team Projects</h2>
       <ProjectChoices
         projects={data.projects.filter(p=>!p.archived)}
         selected={personal ? undefined : projectId}
@@ -80,7 +75,7 @@ export function WorkspaceMenu({
       />
       <button className="primary-button full-width" onClick={onCreate}>
         <Plus size={17} />
-        新建项目
+        New Project
       </button>
     </div>
   );
@@ -96,22 +91,22 @@ export function PersonalProjects({
 }) {
   const mine = personalTasks(data),
     projects = data.projects.filter((p) =>
-      mine.some((t) => t.projectId === p.id),
+      !p.archived && mine.some((t) => t.projectId === p.id),
     );
   return (
     <div>
       <p className="panel-description">
-        这里是你负责的任务所在的团队项目。选择项目，进入团队的小世界。
+        My Team Projects
       </p>
       <ProjectChoices projects={projects} onSelect={onSelect} />
       {!projects.length && (
         <p className="form-help">
-          还没有分配给你的项目任务。可以从“项目与场景”选择已有项目，或新建项目。
+          No team projects yet. Open Projects to browse the workspace.
         </p>
       )}
       <button className="secondary-button full-width" onClick={onCreate}>
         <Plus size={17} />
-        新建项目
+        New Project
       </button>
     </div>
   );

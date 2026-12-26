@@ -10,6 +10,7 @@ import {
   DataTexture,
   FloatType,
   RGBAFormat,
+  RedFormat,
   LinearFilter,
   FrontSide,
 } from "three";
@@ -32,6 +33,7 @@ import {
 } from "./habitat";
 import type { IslandNode } from "./islandConfig";
 import { MarineLife } from "./MarineLife";
+import { WaterDye } from "./WaterDye";
 import { useWaterBinding } from "./IslandInteraction";
 import {
   RIPPLE_CAPACITY,
@@ -150,11 +152,13 @@ const waveCode = `
    float compression=1.0+abs(accumulated.x);
    return vec3(accumulated.x/compression,accumulated.yz/(compression*compression))*${MAX_RIPPLE_DISPLACEMENT.toFixed(3)};
  }
+ varying vec2 vWaveShift;
  vec3 surfaceSample(vec2 point){
    vec3 center=habitat(point);
    vec3 left=habitat(point-vec2(0.018,0.0)),right=habitat(point+vec2(0.018,0.0));
    vec3 back=habitat(point-vec2(0.0,0.018)),front=habitat(point+vec2(0.0,0.018));
    vec3 wave=rippleSample(point);
+   vWaveShift=wave.yz*center.b*.19;
    vec2 baseSlope=vec2(right.g-left.g,front.g-back.g)/0.036;
    vec2 maskSlope=vec2(right.b-left.b,front.b-back.b)/0.036;
    return vec3(center.g+wave.x*center.b,baseSlope+wave.yz*center.b+wave.x*maskSlope);
@@ -181,8 +185,18 @@ function Surface({
     const heights = heightTexture(),
       geometry = surfaceGeometry(),
       sides = waterSideGeometry();
+    const dye = new WaterDye();
+    const concentration = new DataTexture(
+      dye.pixels,
+      dye.width,
+      dye.height,
+      RedFormat,
+    );
+    concentration.minFilter = concentration.magFilter = LinearFilter;
+    concentration.needsUpdate = true;
     const uniforms = {
       uTime: { value: 0 },
+      uDye: { value: concentration },
       uActive: { value: 0 },
       uBounds: { value: new Vector2(HALF_X, HALF_Z) },
       uStrokes: {
@@ -198,6 +212,10 @@ function Surface({
     };
     const material = new MeshPhysicalMaterial({
       ...WATER_OPTICS,
+      roughness: 0.065,
+      transmission: 0.98,
+      attenuationColor: "#ffffff",
+      thickness: 0.32,
       metalness: 0,
       envMapIntensity: 0.16,
       clearcoat: 0.04,
@@ -233,7 +251,7 @@ function Surface({
          transformed.y=waterSide>0.5?position.y+(waterData.x-(${WATER_LEVEL.toFixed(3)}))*waterProfile.x:waterData.x;`,
       );
       shader.fragmentShader =
-        "uniform sampler2D uHeights; uniform vec2 uBounds; uniform float uTime; uniform float uActive; varying vec2 vIslandXZ; varying float vWaterSide; varying float vWaterHeight;\n" +
+        "uniform sampler2D uDye; uniform sampler2D uHeights; uniform vec2 uBounds; uniform float uTime; uniform float uActive; varying vec2 vWaveShift; varying vec2 vIslandXZ; varying float vWaterSide; varying float vWaterHeight;\n" +
         shader.fragmentShader;
       shader.fragmentShader = shader.fragmentShader.replace(
         "#include <clipping_planes_fragment>",
@@ -242,7 +260,14 @@ function Surface({
       shader.fragmentShader = shader.fragmentShader.replace(
         "#include <color_fragment>",
         `#include <color_fragment>
-         float shoreDepth=vWaterHeight-habitatData.r;
+         float shoreDepth=max(0.,vWaterHeight-habitatData.r);
+         vec2 dyeUV=.5+.5*(vIslandXZ+vWaveShift)/uBounds;
+         float tint=texture2D(uDye,dyeUV).r*(1.-vWaterSide);
+         // Beer-Lambert absorption along the submerged light path, no emitted light.
+         float pathLength=min(1.25,shoreDepth*1.65);
+         // Let more green than blue through for a shallow lagoon hue.
+         vec3 absorption=exp(-vec3(1.38,.24,.57)*tint*pathLength);
+         diffuseColor.rgb=absorption;
          float motion=smoothstep(0.002,0.022,abs(vWaterHeight-habitatData.g))*uActive;
          float shoreBand=(1.0-smoothstep(0.008,0.045,shoreDepth))*motion*(1.0-vWaterSide);
          // Small surface droplets travel with the water; no extra transparent shell.
@@ -255,9 +280,19 @@ function Surface({
          float foam=shoreBand*(0.10+grain*pulse*0.45*step(0.42,seed));
          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.86,0.96,0.92),foam);`,
       );
+      // The far edge refracts the transparent canvas. Keep its highlights
+      // premultiplied so they do not turn into an opaque white band over CSS.
+      shader.fragmentShader = shader.fragmentShader.replace(
+        "#include <colorspace_fragment>",
+        `#include <colorspace_fragment>
+         float empty = 1. - smoothstep(.76, .98, gl_FragColor.a);
+         float rimAlpha = .22 + .56 * tint;
+         vec3 rim = vec3(.78,.81,.81) * pow(absorption,vec3(.4545));
+         gl_FragColor = mix(gl_FragColor,vec4(rim * rimAlpha,rimAlpha),empty);`,
+      );
     };
-    material.customProgramCacheKey = () => "island-water-dynamic-shore-v6";
-    return { heights, geometry, sides, uniforms, material };
+    material.customProgramCacheKey = () => "island-water-lagoon-v9";
+    return { heights, geometry, sides, uniforms, material, dye, concentration };
   }, []);
   useEffect(() => {
     binding.mesh = mesh.current;
@@ -272,6 +307,7 @@ function Surface({
       );
     binding.pulse = (stroke) => {
       if (!animate) return;
+      assets.dye.stir(stroke);
       events.current[slot.current] = { ...stroke, time: clock.current };
       assets.uniforms.uStrokes.value[slot.current].set(
         ...stroke.start,
@@ -293,6 +329,8 @@ function Surface({
   useEffect(() => {
     if (!animate) {
       assets.uniforms.uEvents.value.forEach((event) => (event.y = 0));
+      assets.dye.reset();
+      assets.concentration.needsUpdate = true;
       events.current = [];
       slot.current = 0;
       lastPulse.current = -10;
@@ -303,6 +341,7 @@ function Surface({
   }, [animate, assets, invalidate]);
   useEffect(
     () => () => {
+      assets.concentration.dispose();
       assets.heights.dispose();
       assets.geometry.dispose();
       assets.sides.dispose();
@@ -321,7 +360,9 @@ function Surface({
       live.current = active;
       callback.current?.(active);
     }
-    if (active) invalidate();
+    const mixing = animate && assets.dye.step(Math.min(delta, 0.05));
+    if (mixing) assets.concentration.needsUpdate = true;
+    if (active || mixing) invalidate();
   });
   return (
     <group>

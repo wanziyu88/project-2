@@ -60,6 +60,10 @@ export type Task = {
   comments: { id: string; text: string; author: string }[];
 };
 export type Project = {
+  membership?: {
+    creatorId: string;
+    invitations: { id: string; memberId: string; acceptedAt?: string }[];
+  };
   calendarColor?: string;
   archived?: boolean;
   cabinConstruction?: CabinConstruction;
@@ -82,6 +86,13 @@ export type Activity = {
   createdAt: string;
 };
 export type Workspace = {
+  memberFeedback?: {
+    projectId: string;
+    reviewerId: string;
+    memberId: string;
+    score: number;
+    updatedAt: string;
+  }[];
   petRevision?: number;
   petCare?: import("@/utils/companionConfig").PetCare;
   petThreads?: Record<string, import("@/utils/companionConfig").PetThread>;

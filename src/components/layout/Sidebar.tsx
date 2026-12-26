@@ -16,11 +16,11 @@ import { workspaceService, useWorkspace } from "@/services/workspaceService";
 import { Avatar } from "../Avatar";
 import type { View } from "@/types";
 const nav: { id: View; label: string; icon: typeof SquaresFour }[] = [
-  { id: "overview", label: "项目概览", icon: SquaresFour },
-  { id: "tasks", label: "任务空间", icon: CheckCircle },
-  { id: "scene", label: "我们的小世界", icon: Tree },
-  { id: "deliverables", label: "团队成果", icon: FolderSimple },
-  { id: "members", label: "团队成员", icon: Users },
+  { id: "overview", label: "Project Overview", icon: SquaresFour },
+  { id: "tasks", label: "Task List", icon: CheckCircle },
+  { id: "scene", label: "Team Scene", icon: Tree },
+  { id: "deliverables", label: "Team Deliverables", icon: FolderSimple },
+  { id: "members", label: "Team Members", icon: Users },
 ];
 export function Sidebar({ onCreate }: { onCreate: () => void }) {
   const ui = useAppStore();
@@ -45,11 +45,11 @@ export function Sidebar({ onCreate }: { onCreate: () => void }) {
         </span>
         <div>
           <strong>{project.teamName}</strong>
-          <small>一起生长的创意小队</small>
+          <small>Workspace</small>
         </div>
         <CaretDown size={14} />
       </div>
-      <p className="nav-heading">工作空间</p>
+      <p className="nav-heading">Workspace</p>
       <nav>
         {nav.map((item) => (
           <button
@@ -75,8 +75,8 @@ export function Sidebar({ onCreate }: { onCreate: () => void }) {
         ))}
       </nav>
       <div className="nav-heading project-heading">
-        我的项目
-        <button aria-label="创建项目" onClick={onCreate}>
+        My Projects
+        <button aria-label="Create Project" onClick={onCreate}>
           <Plus size={16} />
         </button>
       </div>
@@ -95,21 +95,19 @@ export function Sidebar({ onCreate }: { onCreate: () => void }) {
       </div>
       <button className="add-project" onClick={onCreate}>
         <Plus size={17} />
-        开启一个新项目
+        New Project
       </button>
       <div className="sidebar-bottom">
         <div className="growing-note">
           <div className="mini-sprout">
             <Leaf size={30} weight="duotone" />
           </div>
-          <strong>小小进展，大大不同。</strong>
+          <strong>Team Scene</strong>
           <p>
-            每一份努力，都在让
-            <br />
-            我们的小世界更完整。
+            See how this project's scene is taking shape.
           </p>
           <button onClick={() => ui.setView("scene")}>
-            看看我们的树屋 <ArrowUpRight size={14} />
+            View Scene <ArrowUpRight size={14} />
           </button>
         </div>
         <button
@@ -117,13 +115,13 @@ export function Sidebar({ onCreate }: { onCreate: () => void }) {
           onClick={() => workspaceService.exportData()}
         >
           <DownloadSimple size={17} />
-          导出本地数据
+          Export Local Data
         </button>
         <div className="profile">
           <Avatar member={data.members[0]} />
           <div>
-            <strong>林小满</strong>
-            <small>今天也一起加油</small>
+            <strong>Xiaoman Lin</strong>
+            <small>Demo account</small>
           </div>
           <span className="profile-dot" />
         </div>

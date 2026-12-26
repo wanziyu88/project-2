@@ -1,6 +1,7 @@
 import { progressOf } from "@/utils/progress";
 import { beforeEach, expect, it, vi } from "vitest";
 import { createSeed as baseSeed } from "./seed";
+import { WORKSPACE_REVISION } from "./scenePresets";
 // Freeze calendar fixtures in legacy migration tests; the calendar migration has its own suite.
 const createSeed = () => ({ ...baseSeed(), calendarRevision: 2, sceneProgressRevision: 1 });
 import { personalProgress, personalTasks } from "@/utils/personalProgress";
@@ -28,6 +29,7 @@ beforeEach(() => {
 it("迁移为个人城市时保留原任务、项目和装扮，并持久化备份与初始阶段", async () => {
   const old = createSeed();
   old.schemaRevision = 2;
+  old.projects[0].name = "我的项目";
   old.members = old.members.filter((m) => m.id !== "he");
   old.tasks = old.tasks.filter((t) => t.assigneeId !== "he");
   old.tasks.find((t) => t.id === "task-5")!.title = "用户保存的任务名称";
@@ -46,7 +48,7 @@ it("迁移为个人城市时保留原任务、项目和装扮，并持久化备�
     completionSerial: 0,
   });
   expect(map.get("gridtogether-before-personal-city")).toBe(raw);
-  expect(JSON.parse(map.get(key)!).schemaRevision).toBe(10);
+  expect(JSON.parse(map.get(key)!).schemaRevision).toBe(WORKSPACE_REVISION);
   const savedPet = current.companions!.lin;
   vi.resetModules();
   const { workspaceService: reload } = await import("./workspaceService");
@@ -92,7 +94,7 @@ it("有效完成一次同时保存原团队与个人城市，其他团队不变�
   expect(personalProgress(after)).toEqual(progressOf(personalTasks(after)));
   expect(after.personalScenes!.lin.stage).toBe(personalProgress(after).stage);
   expect(after.personalScenes!.lin.completionSerial).toBe(1);
-  expect(after.projects[0].sceneStage).toBe(5);
+  expect(after.projects[0].sceneStage).toBe(progressOf(after.tasks.filter(t => t.projectId === after.projects[0].id)).stage);
   expect(after.projects.find((p) => p.id === second)).toEqual(
     before.projects.find((p) => p.id === second),
   );
@@ -126,7 +128,7 @@ it("编辑、删除、转派与新增只改变统计，不自动解锁或拆除�
   s.saveTask({ ...task, id: "new", weight: 3 });
   expect(s.getSnapshot().personalScenes!.lin).toEqual(saved);
   expect(() => s.saveTask({ ...task, id: "invalid", projectId: "" })).toThrow(
-    "请选择任务所属项目",
+    "Choose a project for the task.",
   );
 });
 

@@ -7,32 +7,32 @@ export type Vec3 = [number, number, number];
 export const MODULES: { id: ModuleId; name: string; stages: string[] }[] = [
   {
     id: "shell",
-    name: "箱体",
+    name: "Case",
     stages: [
-      "定位底座与轮廓",
-      "下箱与上盖框架",
-      "完整箱壳，可以开合",
-      "包角、搭扣与窗框完成",
+      "Base and outline",
+      "Base and lid frame",
+      "Case assembled with working lid",
+      "Corner trim, latches, and window frames",
     ],
   },
   {
     id: "furniture",
-    name: "家具",
+    name: "Furniture",
     stages: [
-      "等待布置",
-      "床架、桌架与柜架",
-      "床垫、桌面与置物板",
-      "软装与家具收边完成",
+      "Furnishings pending",
+      "Bed, desk, and cabinet frames",
+      "Mattress, desktop, and shelves",
+      "Upholstery and trim",
     ],
   },
   {
     id: "details",
-    name: "细节零件",
+    name: "Details",
     stages: [
-      "等待装饰",
-      "地毯与挂画底版",
-      "双层地毯、小女孩与首批贴纸",
-      "贴纸、微动与生活细节完成",
+      "Decor pending",
+      "Rug and artwork backing",
+      "Layered rugs, figurine, and first stickers",
+      "Stickers, animation, and finishing details",
     ],
   },
 ];
@@ -74,12 +74,12 @@ export function resolveProgress(raw: BoxHouseProgress) {
   const lid = shell >= 0.6;
   const waiting: string[] = [];
   if (!base && (furniture > 0 || details > 0))
-    waiting.push("下箱建到 0.3 后，室内构件就会出现。");
+    waiting.push("Interior furnishings appear at 30% Case progress.");
   if (!lid && (furniture >= 0.6 || details > 0))
-    waiting.push("箱体建到 0.6 后，上盖置物与装饰就会出现。");
+    waiting.push("Lid shelving and decor appear at 60% Case progress.");
   if (base && details >= 0.6 && furniture < 0.6)
     waiting.push(
-      "桌面与柜板建到 0.6 后，书本、杯子和坐在粉色凳子上的小女孩就会就位。",
+      "Books, cups, and the seated figurine appear at 60% Furniture progress.",
     );
   return {
     shell,

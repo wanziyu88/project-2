@@ -30,6 +30,7 @@ export interface BoxHouseSceneProps {
   onOpenChange: (open: boolean) => void;
   motionEnabled?: boolean;
   paused?: boolean;
+  showStickerControls?: boolean;
   palette?: Partial<Palette>;
   onTransitionStateChange?: (state: TransitionState) => void;
 }
@@ -63,6 +64,7 @@ export function BoxHouseScene({
   onOpenChange,
   motionEnabled = true,
   paused = false,
+  showStickerControls = false,
   palette,
   onTransitionStateChange,
 }: BoxHouseSceneProps) {
@@ -254,34 +256,40 @@ export function BoxHouseScene({
   }
   return (
     <PaletteContext.Provider value={colors}>
-      <group name="boxhouse-scene">
+      <group name="boxhouse-scene" userData={{ sceneModule: "shell" }}>
         <CaseBase stage={resolved.shell} />
         {resolved.base && (
           <>
-            <BaseFurniture
-              stage={resolved.furniture}
-              details={resolved.details}
-            />
-            <CaseStickers
-              part="base"
-              key={`base-${open}-${motionEnabled}-${paused}`}
-              motionEnabled={motionEnabled}
-              ready={() => !motion.current.busy && !paused}
-              stage={resolved.details}
-              texture={stickers}
-            />
-            {resolved.details >= 0.6 && resolved.furniture >= 0.6 && (
-              <GirlResident
-                animate={
-                  resolved.details === 1 && motionEnabled && !paused && open
-                }
-                ready={() => !motion.current.busy && motion.current.value === 1}
+            <group userData={{ sceneModule: "furniture" }}>
+              <BaseFurniture
+                stage={resolved.furniture}
+                details={resolved.details}
               />
-            )}
-            <BaseDetails
-              stage={resolved.details}
-              furniture={resolved.furniture}
-            />
+            </group>
+            <group userData={{ sceneModule: "details" }}>
+              <CaseStickers
+                part="base"
+                key={`base-${open}-${motionEnabled}-${paused}`}
+                motionEnabled={motionEnabled}
+                ready={() => !motion.current.busy && !paused}
+                stage={resolved.details}
+                texture={stickers}
+              />
+              {resolved.details >= 0.6 && resolved.furniture >= 0.6 && (
+                <GirlResident
+                  animate={
+                    resolved.details === 1 && motionEnabled && !paused && open
+                  }
+                  ready={() =>
+                    !motion.current.busy && motion.current.value === 1
+                  }
+                />
+              )}
+              <BaseDetails
+                stage={resolved.details}
+                furniture={resolved.furniture}
+              />
+            </group>
           </>
         )}
         {resolved.base && (
@@ -294,25 +302,30 @@ export function BoxHouseScene({
             <CaseLid stage={resolved.shell} />
             {resolved.lid && (
               <>
-                <LidFurniture stage={resolved.furniture} />
-                <CaseStickers
-                  part="lid"
-                  key={`lid-${open}-${motionEnabled}-${paused}`}
-                  motionEnabled={motionEnabled}
-                  ready={() => !motion.current.busy && !paused}
-                  stage={resolved.details}
-                  texture={stickers}
-                />
-                <LidDetails
-                  stage={resolved.details}
-                  furniture={resolved.furniture}
-                />
+                <group userData={{ sceneModule: "furniture" }}>
+                  <LidFurniture stage={resolved.furniture} />
+                </group>
+                <group userData={{ sceneModule: "details" }}>
+                  <CaseStickers
+                    part="lid"
+                    showPositionControls={showStickerControls}
+                    key={`lid-${open}-${motionEnabled}-${paused}`}
+                    motionEnabled={motionEnabled}
+                    ready={() => !motion.current.busy && !paused}
+                    stage={resolved.details}
+                    texture={stickers}
+                  />
+                  <LidDetails
+                    stage={resolved.details}
+                    furniture={resolved.furniture}
+                  />
+                </group>
               </>
             )}
           </group>
         )}
         {resolved.lid && resolved.details === 1 && (
-          <>
+          <group userData={{ sceneModule: "details" }}>
             <instancedMesh
               ref={mounts}
               args={[undefined, undefined, 2]}
@@ -348,7 +361,7 @@ export function BoxHouseScene({
               <cylinderGeometry args={[0.009, 0.009, 1, 5]} />
               <meshStandardMaterial color={colors.wood} />
             </instancedMesh>
-          </>
+          </group>
         )}
         {resolved.shell === 1 && (
           <group ref={latch} position={[0, 1.03, SIZE.depth / 2 + 0.03]}>

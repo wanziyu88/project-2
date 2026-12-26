@@ -46,8 +46,8 @@ class SceneBoundary extends Component<
   render() {
     return this.state.failed ? (
       <div className="bh-fallback">
-        <p>场景暂时没有加载成功</p>
-        <button onClick={() => location.reload()}>重新加载</button>
+        <p>Couldn't load the scene</p>
+        <button onClick={() => location.reload()}>Reload</button>
       </div>
     ) : (
       this.props.children
@@ -185,14 +185,14 @@ export default function BoxHousePreview() {
     setView((v) => ({ direction, revision: v.revision + 1 }));
   }
   const toggleLabel = !resolved.canToggle
-    ? "箱体建到 0.6 后可开合"
+    ? "Reach 60% case progress to unlock the lid."
     : state === "opening"
-      ? "正在打开"
+      ? "Opening…"
       : state === "closing"
-        ? "正在合上"
+        ? "Closing…"
         : open
-          ? "合上箱屋"
-          : "打开箱屋";
+          ? "Close Case"
+          : "Open Case";
   return (
     <main
       className={`bh-workshop ${panel ? "bh-with-panel" : ""}`}
@@ -204,7 +204,7 @@ export default function BoxHousePreview() {
         <div className="bh-brand">
           <BrandLogo />
           <span className="bh-divider" />
-          <span className="bh-workshop-name">箱屋工坊</span>
+          <span className="bh-workshop-name">Pocket House Workshop</span>
         </div>
         <button
           className="bh-text-button"
@@ -213,23 +213,23 @@ export default function BoxHousePreview() {
           aria-expanded={panel}
         >
           <SlidersHorizontal size={19} />
-          {panel ? "专注查看" : "建设节点"}
+          {panel ? "Hide milestones" : "Milestones"}
         </button>
       </header>
-      <section className="bh-stage" aria-label="可旋转与开合的箱屋三维场景">
+      <section className="bh-stage" aria-label="Interactive 3D pocket house">
         <div className="bh-intro">
-          <p>方寸之间</p>
-          <h1>箱中小屋</h1>
+          <p>Pocket House</p>
+          <h1>A home in a case</h1>
           <span>
             {resolved.complete
-              ? "每个小角落，都已安放妥当。"
-              : "一点一点，搭建我们的日常。"}
+              ? "Pocket House is complete."
+              : "Preview the case, furnishings, and finishing details."}
           </span>
         </div>
         <div className="bh-canvas">
           <SceneBoundary>
             <Suspense
-              fallback={<div className="bh-fallback">正在搭建小屋…</div>}
+              fallback={<div className="bh-fallback">Loading scene…</div>}
             >
               <Canvas
                 shadows
@@ -239,7 +239,7 @@ export default function BoxHousePreview() {
                 gl={{ antialias: true, alpha: true }}
                 fallback={
                   <div className="bh-fallback">
-                    当前浏览器不支持三维场景，请使用支持 WebGL 的浏览器。
+                    This 3D scene requires WebGL.
                   </div>
                 }
               >
@@ -248,6 +248,7 @@ export default function BoxHousePreview() {
                   progress={progress}
                   open={open}
                   onOpenChange={setOpen}
+                  showStickerControls
                   motionEnabled={motion && !reduced}
                   paused={paused}
                   onTransitionStateChange={setState}
@@ -277,40 +278,40 @@ export default function BoxHousePreview() {
           </button>
           <button
             className="bh-icon-button"
-            aria-label="恢复默认视角"
-            title="恢复默认视角"
+            aria-label="Reset view"
+            title="Reset view"
             onClick={() => changeView("front")}
           >
             <ArrowCounterClockwise size={19} />
           </button>
         </div>
         <p className="bh-gesture" aria-live="polite">
-          {reduced ? "已减少动态效果 · " : ""}点击上盖开合 · 拖动旋转 ·
-          滚轮或双指缩放
+          {reduced ? "Reduced motion enabled · " : ""}Click the lid to open or close it · Drag to rotate ·
+          Scroll or pinch to zoom
           <br />
-          悬停贴纸卷边 · 上盖贴纸可拖动摆放，自动避让窗户
+          Hover to lift a sticker edge · Drag stickers to rearrange them
         </p>
       </section>
       {panel && (
         <aside
           id="bh-controls"
           className="bh-controls"
-          aria-label="箱屋建设节点"
+          aria-label="Pocket House milestones"
         >
           <div className="bh-panel-heading">
             <div>
-              <p>一间小屋的诞生</p>
-              <h2>建设节点</h2>
+              <p>Scene Progress</p>
+              <h2>Milestones</h2>
             </div>
             <button
               className="bh-icon-button"
-              aria-label="收起建设节点"
+              aria-label="Collapse milestones"
               onClick={() => setPanel(false)}
             >
               <X size={20} />
             </button>
           </div>
-          <p className="bh-panel-note">分别选择箱体、家具与细节的完成阶段。</p>
+          <p className="bh-panel-note">Choose a stage for each module.</p>
           {MODULES.map((module) => {
             const index = NODES.indexOf(resolved[module.id]);
             const Icon = ICONS[module.id];
@@ -325,7 +326,7 @@ export default function BoxHousePreview() {
                   <Icon size={21} weight="light" />
                   <h3>{module.name}</h3>
                   <span>
-                    {["未建造", "初步搭建", "主体成形", "已完成"][index]}
+                    {["Not Started", "Early Build", "Main Structure", "Completed"][index]}
                   </span>
                 </div>
                 <div className="bh-slider">
@@ -345,7 +346,7 @@ export default function BoxHousePreview() {
                     max="3"
                     step="1"
                     value={index}
-                    aria-label={`${module.name}建设阶段`}
+                    aria-label={`${module.name}Build Stage`}
                     aria-valuetext={`${resolved[module.id]} ${module.stages[index]}`}
                     onChange={(e) =>
                       changeNode(module.id, Number(e.target.value))
@@ -378,23 +379,23 @@ export default function BoxHousePreview() {
             </div>
           )}
           <div className="bh-presets">
-            <button onClick={() => setProgress(allModules(0))}>全部归零</button>
+            <button onClick={() => setProgress(allModules(0))}>Reset Progress</button>
             <button onClick={() => setProgress(allModules(1))}>
-              完整小屋 <Sparkle size={15} />
+              Preview Completed Scene <Sparkle size={15} />
             </button>
           </div>
           <details className="bh-options">
             <summary>
-              观察设置 <CaretDown size={14} />
+              View & Motion <CaretDown size={14} />
             </summary>
             <div className="bh-view-buttons">
-              <button onClick={() => changeView("front")}>正面</button>
-              <button onClick={() => changeView("side")}>侧面</button>
-              <button onClick={() => changeView("back")}>背面</button>
+              <button onClick={() => changeView("front")}>Front</button>
+              <button onClick={() => changeView("side")}>Side</button>
+              <button onClick={() => changeView("back")}>Back</button>
               <button
                 onClick={() => window.dispatchEvent(new Event(RESET_STICKERS))}
               >
-                重置上盖贴纸
+                Reset Lid Stickers
               </button>
             </div>
             <label>
@@ -404,7 +405,7 @@ export default function BoxHousePreview() {
                 disabled={reduced}
                 onChange={(e) => setMotion(e.target.checked)}
               />
-              动态效果
+              Motion
             </label>
           </details>
         </aside>
